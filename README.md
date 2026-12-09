@@ -414,7 +414,9 @@ sudo bash deploy/install-ots-watchdog.sh <user that runs TAKweb>
 ```
 
 It installs `deploy/takweb-ots.sh` as `/usr/local/sbin/takweb-ots` (root) and one sudoers line that allows exactly this
-script (`status|restart|eud|nginx`). TAKweb in Docker cannot restart host services – there it only reports. `OTS_WATCH=0`
+script (`status|restart|eud|nginx`). It also removes the old cron jobs that restarted eud_handler and PostgreSQL every
+30 minutes (server-launcher OTS installer; backup in `/root/crontab-before-takweb-watchdog`) – restarting the database
+under a running OTS can itself make OTS hang; the admin warns while they are still there. TAKweb in Docker cannot restart host services – there it only reports. `OTS_WATCH=0`
 switches the watchdog off.
 
 **Security:** the passwords of the TAK accounts and the OTS admin password are stored in `DATA_DIR/db.json`

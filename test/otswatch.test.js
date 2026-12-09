@@ -99,3 +99,12 @@ test('planned daily restart once at the set time', async () => {
   assert.deepStrictEqual(actions(dir), ['restart', 'restart']);
   srv.close();
 });
+
+test('status reports the old restart crons', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ow-'));
+  const { w } = make(dir, {});
+  fs.writeFileSync(path.join(dir, 'status'), 'opentakserver=active\nnginx=active\nrestart-cron=present\n');
+  await w.status();
+  assert.strictEqual(w.services['restart-cron'], 'present');
+  assert.strictEqual(w.helperOk, true);
+});

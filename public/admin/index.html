@@ -217,6 +217,9 @@
             <button type="button" id="owReload">⟳</button>
           </div>
           <p class="msg" id="owMsg"></p>
+          <p class="small warn hidden" id="owCron">The old cron jobs still restart eud_handler and PostgreSQL every 30 minutes – that can
+            itself make OTS hang. Run the setup command below once more (it removes them, backup in /root/crontab-before-takweb-watchdog):
+            <code>sudo bash deploy/install-ots-watchdog.sh &lt;user&gt;</code></p>
           <div id="owSetup" class="hidden">
             <p class="small warn">TAKweb may not restart the OTS services yet. One-time setup on the server (copies a small script that
               can only restart the OTS services and allows exactly this script for the TAKweb user):</p>

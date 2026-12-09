@@ -18,8 +18,11 @@
     if (s.lastRestart) $('owState').textContent += ` Last restart: ${when(s.lastRestart.at)} (${s.lastRestart.why}${s.lastRestart.ok ? '' : ' – FAILED'}).`;
     $('owSetup').classList.toggle('hidden', s.helper !== false);
     $('owCmd').textContent = `cd ${s.dir}\nsudo bash deploy/install-ots-watchdog.sh ${s.user}`;
-    $('owSvc').textContent = Object.keys(s.services).length
-      ? 'Services: ' + Object.entries(s.services).map(([k, v]) => `${k} ${v === 'active' ? '✓' : '✗ ' + v}`).join(' · ')
+    const cron = s.services['restart-cron'] === 'present';
+    $('owCron').classList.toggle('hidden', !cron);
+    const svc = Object.fromEntries(Object.entries(s.services).filter(([k]) => k !== 'restart-cron'));
+    $('owSvc').textContent = Object.keys(svc).length
+      ? 'Services: ' + Object.entries(svc).map(([k, v]) => `${k} ${v === 'active' ? '✓' : '✗ ' + v}`).join(' · ')
       : (s.helper ? '' : 'Service state needs the one-time setup above.');
     $('owLog').replaceChildren(...(s.log.length ? s.log : [{ text: 'No events yet.' }]).map(e => el('tr', {},
       el('td', { class: 'small', text: e.at ? when(e.at) : '' }),

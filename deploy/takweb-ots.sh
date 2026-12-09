@@ -22,6 +22,9 @@ startIfDown() { systemctl is-active --quiet "$1" || systemctl start "$1"; }
 case "${1:-}" in
   status)
     for u in $(units) $(deps) nginx.service; do echo "${u%.service}=$(systemctl is-active "$u" 2>/dev/null)"; done
+    # old blind restart crons still installed? (the admin warns; install-ots-watchdog.sh removes them)
+    crontab -l 2>/dev/null | grep -qE "systemctl restart (eud_handler|postgresql)" && echo "restart-cron=present"
+    true
     ;;
   restart)
     for u in $(deps); do startIfDown "$u"; done
