@@ -920,7 +920,12 @@ setInterval(async () => {
 }, 60000).unref();
 const tracks = new Tracks({
   dir: path.join(config.dataDir, 'tracks'), data: tracksData, save: () => store.save(), log, accept: trackAccept,
-  onChange: () => recApply().catch(e => log('Mission tracks: ' + e.message)),
+  onChange: () => {
+    // a mission recording starts: the HQ starts the same mission empty (earlier entries into the archive)
+    const m = tracks.active();
+    if (m && ((hq.d().mission || {}).track !== m.id)) hq.newMission(m.name, m.id);
+    recApply().catch(e => log('Mission tracks: ' + e.message));
+  },
 });
 let recLink = null;
 const recState = { state: 'off', message: '' };
@@ -1098,6 +1103,14 @@ async function handleHq(req, res, route, method) {
     res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="situation-log.csv"' });
     return res.end('\ufeff' + hq.csv());
   }
+  const am = /^archive\/([a-f0-9]{10})\.csv$/.exec(route);
+  if (am && method === 'GET') {
+    const a = hq.archive(am[1]);
+    if (!a) return json(res, 404, { error: 'Not found' });
+    const fname = 'situation-log-' + new Date(a.start).toISOString().slice(0, 10) + '-' + a.name.replace(/[^\w.-]+/g, '_').slice(0, 40) + '.csv';
+    res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${fname}"` });
+    return res.end('\ufeff' + hq.csv(a.log));
+  }
   const body = method === 'POST' ? await readJson(req) : {};
   try {
     if (route === 'log' && method === 'POST') { hq.addLog(body); store.save(); return json(res, 200, { ok: true }); }
@@ -1106,6 +1119,9 @@ async function handleHq(req, res, route, method) {
     if (route === 'units' && method === 'POST') { const units = hq.setUnits(body.units); store.save(); return json(res, 200, { units }); }
     const um = /^units\/([a-f0-9]{10})\/status$/.exec(route);
     if (um && method === 'POST') { hq.setUnitStatus(um[1], String(body.status || '')); store.save(); return json(res, 200, { ok: true }); }
+    if (route === 'mission' && method === 'POST') { const mission = hq.newMission(String(body.name || '')); return json(res, 200, { mission }); }
+    const ad = /^archive\/([a-f0-9]{10})$/.exec(route);
+    if (ad && method === 'DELETE') { hq.removeArchive(ad[1]); return json(res, 200, { ok: true }); }
     if (route === 'clear' && method === 'POST') { hq.clear(Array.isArray(body.what) ? body.what : []); store.save(); return json(res, 200, { ok: true }); }
     if (route === 'fences' && method === 'POST') { const fences = hq.setFences(body.fences); store.save(); return json(res, 200, { fences }); }
     if (route === 'settings' && method === 'POST') {

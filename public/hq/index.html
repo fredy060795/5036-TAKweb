@@ -29,6 +29,8 @@
   </div>
   <div class="status">
     <span id="srcState" class="pill">…</span>
+    <span id="msnName" class="pill" title="Everything on these pages belongs to this mission"></span>
+    <button type="button" id="btnClearAll" class="danger" title="Clear all: events, situation log, hostile markers, offline users – the old entries go into the archive (Situation log → Earlier missions)">🗑 Clear all</button>
     <span id="recState" class="pill rec hidden">● REC</span>
     <span id="clock" class="clock"></span>
     <button type="button" id="btnWin" title="Open this page in a new window (for another monitor)">⧉</button>
@@ -56,7 +58,8 @@
             <label class="check small"><input type="checkbox" value="objects"> remove markers &amp; drawings from this view</label>
           </div>
           <button type="button" id="ovClean">Clean up now</button>
-          <p class="mut small">For all HQ screens. The situation log, the events page and mission recordings stay complete.</p>
+          <p class="mut small">For all HQ screens. The situation log, the events page and mission recordings stay complete –
+            to empty everything use <b>🗑 Clear all</b> at the top.</p>
         </details>
       </aside>
     </div>
@@ -124,6 +127,10 @@
           <button type="submit" class="pri">Log medical report</button>
         </form>
         <p class="msg" id="lgMsg"></p>
+        <details class="archives" id="arcBox"><summary>Earlier missions <span class="mut small" id="arcCount"></span></summary>
+          <p class="mut small">"Clear all" and a new mission recording put the situation log and the events here. Up to 10 missions are kept.</p>
+          <div class="table-wrap"><table class="grid" id="arcTable"><thead><tr><th>Mission</th><th>From</th><th>To</th><th>Entries</th><th></th></tr></thead><tbody></tbody></table></div>
+        </details>
         <div class="table-wrap"><table class="grid" id="logTable"><thead><tr><th>#</th><th>Time</th><th>From</th><th>To</th><th>Kind</th><th>Content</th><th></th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
