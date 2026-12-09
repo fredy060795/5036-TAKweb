@@ -39,6 +39,7 @@ const raster = require('./lib/raster');
 const meshsite = require('./lib/meshsite');
 const { Netmap, hexId } = require('./lib/netmap');
 const { FirmwareLibrary } = require('./lib/firmware');
+const { OtsWatch } = require('./lib/otswatch');
 
 const config = {
   port: process.env.PORT ? Number(process.env.PORT) : 5036,
@@ -877,6 +878,25 @@ function trackAccept(m, uid, callsign) {
   const groups = (e && who.groups.get(e.username)) || [];
   return groups.some(g => w.groups.includes(g));
 }
+// OTS watchdog (lib/otswatch.js): OpenTAKServer hangs now and then – check every minute, restart only its services
+// (root helper deploy/takweb-ots.sh through sudo), plus once a day at a set time. Never reboots the machine.
+const otsWatch = new OtsWatch({
+  data: () => store.data.otsWatch || (store.data.otsWatch = {}),
+  save: () => store.save(),
+  target: () => {
+    if (!takUsers.otsConfigured()) return {};
+    const o = takUsers.t.ots;
+    let host = '';
+    try { host = new URL(o.url).hostname.replace(/^\[|\]$/g, ''); } catch (e) { /* bad address */ }
+    return { url: o.url, host, port: Number(o.streamPort) || 8089 };
+  },
+  log,
+  alert: async (subject, text) => {
+    if (auth.admin.email && smtpConfigured(store.data.smtp)) await sendMail(store.data.smtp, { to: auth.admin.email, subject, text });
+  },
+});
+if (process.env.OTS_WATCH !== '0') otsWatch.start();
+
 // HQ pages: live picture, geofences, warnings, situation log (lib/hq.js)
 const hq = new Hq({ data: () => store.data.hq || (store.data.hq = {}), save: () => store.save(), log });
 setInterval(() => hq.sweep(), 60000).unref();
@@ -1669,6 +1689,18 @@ async function handleAdminApi(req, res, route) {
     return send(res, 200, svg, 'image/svg+xml');
   }
 
+  if (route === 'otswatch' && method === 'GET') {
+    await otsWatch.status().catch(() => {});
+    return json(res, 200, { ...otsWatch.state(), user: require('os').userInfo().username, dir: __dirname });
+  }
+  if (route === 'otswatch' && method === 'POST') { otsWatch.setConfig(await readJson(req)); return json(res, 200, otsWatch.state()); }
+  if (route === 'otswatch/restart' && method === 'POST') {
+    const body = await readJson(req);
+    const action = ['restart', 'eud', 'nginx'].includes(body.action) ? body.action : 'restart';
+    const r = await otsWatch.restart(action, 'by hand in the admin', false);
+    if (!r.ok) return json(res, 500, { error: 'Restart failed: ' + (r.err || 'unknown') });
+    return json(res, 200, otsWatch.state());
+  }
   if (route === 'smtp' && method === 'GET') {
     const s = store.data.smtp;
     return json(res, 200, { host: s.host || '', port: s.port || 587, secure: !!s.secure, user: s.user || '', from: s.from || '', hasPass: !!s.pass });
