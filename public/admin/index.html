@@ -450,6 +450,7 @@
         <div class="row">
           <label class="check"><input type="radio" name="fwMode" value="update" checked> Update (settings and nodes stay)</label>
           <label class="check"><input type="radio" name="fwMode" value="full"> Full install (erases the flash – needed for the TAKweb firmware the first time)</label>
+          <label class="check"><input type="checkbox" id="fwUseSetup" checked> TAKweb firmware: take the settings of "Set up a radio with TAKweb" above (TAK user, WLAN name and password, mesh channel, role, MQTT) – full install only</label>
           <label class="check">Speed <select id="fwBaud" class="sm-select"><option>921600</option><option>460800</option><option>115200</option></select></label>
         </div>
         <div class="row"><button type="button" class="pri" id="fwGo">⚡ Connect radio (USB) and flash</button><button type="button" id="fwBoot">Boot mode (1200 bps reset)</button><button type="button" id="fwMon" title="Show what the radio reports over USB (start log) – press RST on the radio after starting">📜 Radio log (USB)</button></div>

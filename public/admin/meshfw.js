@@ -69,7 +69,7 @@ $('fwDev').addEventListener('change', showDevice);
 $('fwFind').addEventListener('input', fillDevices);
 
 // write files onto an ESP32 over USB (esptool-js); -> chip name. progress(0..100)
-async function espFlash({ port, files, eraseAll, baud, chip, progress = () => {}, say = () => {} }) {
+async function espFlash({ port, files, eraseAll, baud, chip, name = '', progress = () => {}, say = () => {} }) {
   const transport = new Transport(port, false);
   try {
     const terminal = { clean() {}, writeLine: t => log(t + '\n'), write: t => log(t) };
@@ -78,7 +78,7 @@ async function espFlash({ port, files, eraseAll, baud, chip, progress = () => {}
     const chipText = await loader.main();
     const found = String(loader.chip.CHIP_NAME || '').replace(/-/g, '').toLowerCase();
     log(`\nChip: ${chipText}\n`);
-    if (found && chip && found !== chip) throw new Error(`This radio has an ${loader.chip.CHIP_NAME} chip – choose the matching radio (this firmware is for ${chip}).`);
+    if (found && chip && found !== chip) throw Object.assign(new Error(`This radio has an ${loader.chip.CHIP_NAME} chip, but ${name ? '"' + name + '" (' + chip + ')' : 'the firmware for ' + chip} is chosen – choose the matching radio in the list and press the button again.`), { chip: true });
     const total = files.reduce((n, x) => n + x.data.length, 0);
     const before = files.map((x, i) => files.slice(0, i).reduce((n, y) => n + y.data.length, 0));
     for (const x of files) log(`${hex(x.address)}: ${x.data.length} bytes\n`);
@@ -186,7 +186,11 @@ $('fwGo').addEventListener('click', async () => {
   if (!('serial' in navigator)) return setMsg($('fwMsg'), 'This browser cannot reach USB devices – use Chrome or Edge on a PC.');
   const full = document.querySelector('input[name="fwMode"]:checked').value === 'full';
   if (full && !d.flash.factory) return setMsg($('fwMsg'), 'This device has no factory image for a full install – use Update.');
-  if (!confirm(`${d.name}\nFirmware ${v.version}\n\n${full ? 'FULL INSTALL – the flash is erased (settings, nodes and keys are lost).' : 'Update – settings stay.'}\n\nFlash now?`)) return;
+  // a full install of the TAKweb firmware takes the settings of "Set up a radio with TAKweb" (TAK user, WLAN, channel,
+  // MQTT, role) – like the one-step setup
+  const job = full && /takweb/i.test(v.key) && d.flash.littlefs && $('fwUseSetup').checked ? setupJob(d) : null;
+  if (job) { const bad = setupError(); if (bad) return setMsg($('fwMsg'), bad); }
+  if (!confirm(`${d.name}\nFirmware ${v.version}\n\n${full ? 'FULL INSTALL – the flash is erased (settings, nodes and keys are lost).' : 'Update – settings stay.'}${job ? '\nWith the settings above: TAK user, WLAN "' + (job.ap.ssid || 'TAKweb-xxxx') + '", mesh channel, role' + (job.wantMqtt ? ', MQTT' : '') + '.' : ''}\n\nFlash now?`)) return;
   let port;
   try { port = await navigator.serial.requestPort(); } catch (e) { return; } // dialog closed
   busy = true;
@@ -200,14 +204,23 @@ $('fwGo').addEventListener('click', async () => {
     if (full) {
       files.push({ address: 0, data: await fileOf(v.key, f.factory) });
       if (f.ota && f.otaOff != null) files.push({ address: f.otaOff, data: await fileOf(v.key, f.ota) });
-      if (f.littlefs && f.fsOff != null) files.push({ address: f.fsOff, data: await fileOf(v.key, f.littlefs) });
+      if (f.littlefs && f.fsOff != null) {
+        if (job) {
+          setMsg($('fwMsg'), 'Preparing the radio\'s file system with the settings above …', true);
+          files.push({ address: f.fsOff, data: await radioFs(job, v, d) });
+        } else files.push({ address: f.fsOff, data: await fileOf(v.key, f.littlefs) });
+      }
     } else if (f.app) {
       files.push({ address: f.appOff, data: await fileOf(v.key, f.app) });
     } else { // only the factory image: its app part
       files.push({ address: f.appOff, data: (await fileOf(v.key, f.factory)).slice(f.appOff) });
     }
-    await espFlash({ port, files, eraseAll: full, baud: Number($('fwBaud').value), chip: d.chip, progress: bar, say: t => setMsg($('fwMsg'), t, true) });
+    await espFlash({ port, files, eraseAll: full, baud: Number($('fwBaud').value), chip: d.chip, name: d.name, progress: bar, say: t => setMsg($('fwMsg'), t, true) });
     bar(100);
+    if (job && job.filesInImage) {
+      if (job.login && job.login.who) loadSetupUsers();
+      return setMsg($('fwMsg'), doneText(job), true);
+    }
     setMsg($('fwMsg'), /takweb/i.test(v.key)
       ? 'Done. The radio restarts and opens the WLAN "TAKweb" (password 12345678): connect the phone and open ' + (LITE_TARGET.test(d.target || '') ? 'http://192.168.4.1 (only http on this radio).' : 'https://takweb.local (or https://192.168.4.1), accept the certificate once.')
       : `Done – ${d.name} runs Meshtastic ${v.version}.${full ? ' After a full install set the LoRa region (TAKweb: Meshtastic panel → SET REGION).' : ''}`, true);
@@ -291,7 +304,11 @@ function fillSetup() {
   if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
   $('suNote').textContent = `TAKweb firmware ${v.version} · Seeed XIAO ESP32-S3, Heltec, T-Beam, LilyGo …`;
 }
-$('suDev').addEventListener('change', () => { try { localStorage.setItem('takweb.suDev', $('suDev').value); } catch (e) { /* none */ } });
+$('suDev').addEventListener('change', () => {
+  try { localStorage.setItem('takweb.suDev', $('suDev').value); } catch (e) { /* none */ }
+  // a flash waiting for the boot-mode port belongs to the radio chosen before – start new with this one
+  if (pendingFlash) { pendingFlash = null; showStep(null); suSay(''); }
+});
 
 let setupChans = []; // mesh channels of the TAK server (OTS / WebTAK server)
 async function loadSetupChannels() {
@@ -563,8 +580,46 @@ async function radioLogin(job) {
   return job.login;
 }
 
+
+// the settings of "Set up a radio with TAKweb" – also used by the advanced flash of a TAKweb firmware
+function setupError() {
+  const ssid = $('suSsid').value.trim();
+  if ($('suRole').value === 'gateway' && !$('suGwSsid').value.trim()) return 'The HQ gateway needs the HQ WLAN (internet) name.';
+  if ($('suMqtt').checked && !$('suMqtt').disabled && !$('suChan').value) return 'For MQTT choose the mesh channel of the OTS (its link has the uplink to the server).';
+  if ($('suPsk').value && $('suPsk').value.length < 8) return 'The WLAN password needs at least 8 characters (or leave it empty for an open WLAN).';
+  if (new TextEncoder().encode(ssid).length > 32) return 'The WLAN name may have at most 32 characters.';
+  if (/:\/\/|\s{2,}|^\s|\.local\b/i.test(ssid)) return `"${ssid}" is not a WLAN name (it looks like an address) – enter only the name, e.g. MESH-10, or leave it empty.`;
+  return '';
+}
+function setupJob(d, info = {}) {
+  return {
+    // "all channels of the server": one link with all of them (the first one primary, at most 8)
+    d, chan: $('suChan').value === '*' ? P.mergeChannelUrls(setupChans.map(c => c.url)) : $('suChan').value, user: $('suUser').value, wantMqtt: $('suMqtt').checked && !$('suMqtt').disabled, mqttAddr: $('suMqttAddr').value.trim(),
+    ap: { ssid: $('suSsid').value.trim(), psk: $('suPsk').value },
+    gateway: $('suRole').value === 'gateway' ? { ssid: $('suGwSsid').value.trim(), psk: $('suGwPsk').value } : null,
+    appInfo: info.usbVendorId === ESPRESSIF ? null : info, // chosen already in boot mode: Meshtastic comes as another device
+  };
+}
+// the radio's own file system: pages, server, TAK user, WLAN name and the setup – all in the flash
+async function radioFs(job, v, d) {
+  const f = d.flash;
+  const { invite, setup } = await radioLogin(job);
+  const r = await fetch(`/api/admin/firmware/fsimage/${encodeURIComponent(v.key)}/${encodeURIComponent(f.littlefs)}`, {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'helm' },
+    // radios without PSRAM (Heltec Wireless Tracker): the one-file page, the rest comes from the TAKweb server
+    body: JSON.stringify({ map: d.chip === 'esp32s3' ? 'full' : 'small', lite: LITE_TARGET.test(d.target || d.id || ''), invite, ap: job.ap, setup }),
+  });
+  if (r.ok) {
+    job.filesInImage = true;
+    log('File system with TAKweb, server address, TAK user, WLAN name and the setup prepared.\n');
+    return new Uint8Array(await r.arrayBuffer());
+  }
+  log('Own file system not possible (' + ((await r.json().catch(() => ({}))).error || r.status) + ') – the files follow over USB.\n');
+  return fileOf(v.key, f.littlefs);
+}
+
 async function flashJob(job, port, baud = 460800) {
-  await espFlash({ port, files: job.files, eraseAll: false, baud, chip: job.d.chip, progress: p => suBar(3 + p * 0.8), say: t => suSay(t) });
+  await espFlash({ port, files: job.files, eraseAll: false, baud, chip: job.d.chip, name: radioName(job.d), progress: p => suBar(3 + p * 0.8), say: t => suSay(t) });
   job.flashed = port;
 }
 
@@ -619,7 +674,7 @@ async function runJob(job, port) {
   try {
     await flashJob(job, port);
   } catch (e) {
-    if (/chip/.test(e.message)) throw e;
+    if (e.chip) throw e;
     log('\nNo answer – 1200 bps reset (boot mode) …\n');
     suSay('The radio did not answer – switching it to boot mode (1200 bps reset) …');
     try { await touch1200(port); } catch (x) { /* the port may already be gone */ }
@@ -657,12 +712,15 @@ async function guarded(fn) {
 $('suGo').addEventListener('click', async () => {
   await stopMonitor();
   if (busy) return;
+  const chosen = $('suDev').value;
+  if (pendingFlash && pendingFlash.d.target !== chosen) { pendingFlash = null; showStep(null); } // another radio chosen meanwhile
   if (pendingFlash) { // the radio is in boot mode with a new port: choose it, then flash
     let port;
     try { port = await navigator.serial.requestPort(); } catch (e) { return; }
     const job = pendingFlash;
     await guarded(async () => {
       try { await flashJob(job, port, 115200); } catch (e) {
+        if (e.chip) { pendingFlash = null; showStep(null); throw e; }
         throw new Error((e.message || e) + ' – hold BOOT / USR while plugging in the USB cable, then press the button again and choose the radio.');
       }
       pendingFlash = null;
@@ -672,24 +730,16 @@ $('suGo').addEventListener('click', async () => {
     return;
   }
   const v = takwebVersion();
-  const d = v && v.devices.find(x => x.target === $('suDev').value);
+  const d = v && v.devices.find(x => x.target === chosen);
   if (!d) return;
   if (!('serial' in navigator)) return suSay('This browser cannot reach USB radios – use Chrome or Edge on a PC.', false);
-  if ($('suRole').value === 'gateway' && !$('suGwSsid').value.trim()) return suSay('The HQ gateway needs the HQ WLAN (internet) name.', false);
-  if ($('suMqtt').checked && !$('suMqtt').disabled && !$('suChan').value) return suSay('For MQTT choose the mesh channel of the OTS (its link has the uplink to the server).', false);
-  if ($('suPsk').value && $('suPsk').value.length < 8) return suSay('The WLAN password needs at least 8 characters (or leave it empty for an open WLAN).', false);
-  if (new TextEncoder().encode($('suSsid').value.trim()).length > 32) return suSay('The WLAN name may have at most 32 characters.', false);
+  const bad = setupError();
+  if (bad) return suSay(bad, false);
   if (!confirm(`${radioName(d)} is set up new: Meshtastic, TAKweb and the mesh channel. Its old settings and nodes are replaced.\n\nConnect the radio with a USB data cable, then press OK and choose it in the list.`)) return;
   let port;
   try { port = await navigator.serial.requestPort(); } catch (e) { return; } // list closed
   const info = port.getInfo();
-  const job = {
-    // "all channels of the server": one link with all of them (the first one primary, at most 8)
-    d, chan: $('suChan').value === '*' ? P.mergeChannelUrls(setupChans.map(c => c.url)) : $('suChan').value, user: $('suUser').value, wantMqtt: $('suMqtt').checked && !$('suMqtt').disabled, mqttAddr: $('suMqttAddr').value.trim(),
-    ap: { ssid: $('suSsid').value.trim(), psk: $('suPsk').value },
-    gateway: $('suRole').value === 'gateway' ? { ssid: $('suGwSsid').value.trim(), psk: $('suGwPsk').value } : null,
-    appInfo: info.usbVendorId === ESPRESSIF ? null : info, // chosen already in boot mode: Meshtastic comes as another device
-  };
+  const job = setupJob(d, info);
   pendingFlash = pendingFinish = null;
   showStep(null);
   logTo = 'suLog';
@@ -701,22 +751,8 @@ $('suGo').addEventListener('click', async () => {
     job.files = [{ address: 0, data: await fileOf(v.key, f.factory) }];
     if (f.ota && f.otaOff != null) job.files.push({ address: f.otaOff, data: await fileOf(v.key, f.ota) });
     if (f.littlefs && f.fsOff != null) {
-      // the radio's own file system: pages, server, TAK user, WLAN name and the setup – all in the flash
-      const { invite, setup } = await radioLogin(job);
       suSay('Preparing the radio\'s file system …');
-      const r = await fetch(`/api/admin/firmware/fsimage/${encodeURIComponent(v.key)}/${encodeURIComponent(f.littlefs)}`, {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'helm' },
-        // radios without PSRAM (Heltec Wireless Tracker): the one-file page, the rest comes from the TAKweb server
-        body: JSON.stringify({ map: d.chip === 'esp32s3' ? 'full' : 'small', lite: LITE_TARGET.test(d.target || d.id || ''), invite, ap: job.ap, setup }),
-      });
-      if (r.ok) {
-        job.files.push({ address: f.fsOff, data: new Uint8Array(await r.arrayBuffer()) });
-        job.filesInImage = true;
-        log('File system with TAKweb, server address, TAK user, WLAN name and the setup prepared.\n');
-      } else {
-        log('Own file system not possible (' + ((await r.json().catch(() => ({}))).error || r.status) + ') – the files follow over USB.\n');
-        job.files.push({ address: f.fsOff, data: await fileOf(v.key, f.littlefs) });
-      }
+      job.files.push({ address: f.fsOff, data: await radioFs(job, v, d) });
     }
     suBar(3);
     await runJob(job, port);
