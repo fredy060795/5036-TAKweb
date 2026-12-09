@@ -199,6 +199,38 @@
           <label>Code word (empty = none)</label><input name="codeword" autocomplete="off">
           <div class="row" style="margin-top:10px"><button class="pri" type="submit">Save</button></div>
         </form>
+        <div id="owBox">
+          <h3>OTS watchdog <span class="mut small">– brings a hung OpenTAKServer back, without rebooting the machine</span></h3>
+          <p class="mut small">Checks OTS every minute (web API and the device port). If it does not answer 3 times in a row, TAKweb
+            restarts <b>only the OTS services</b> (device connections only, if just those hang; nginx only if it is stopped). Other
+            websites and services keep running – the machine is never rebooted. At most 3 attempts per hour, then an e-mail to the admin.</p>
+          <p class="msg" id="owState"></p>
+          <div class="row">
+            <label class="check"><input type="checkbox" id="owOn"> Watchdog on (restart automatically on a hang)</label>
+            <label class="check"><input type="checkbox" id="owDailyOn"> Planned restart every day at</label>
+            <input type="time" id="owDaily" style="width:7em">
+          </div>
+          <div class="row">
+            <button type="button" class="pri" id="owSave">Save</button>
+            <button type="button" id="owNow">Restart OTS now</button>
+            <button type="button" id="owEud">Restart device connections only</button>
+            <button type="button" id="owReload">⟳</button>
+          </div>
+          <p class="msg" id="owMsg"></p>
+          <p class="small warn hidden" id="owCron">The old cron jobs still restart eud_handler and PostgreSQL every 30 minutes – that can
+            itself make OTS hang. Run the setup command below once more (it removes them, backup in /root/crontab-before-takweb-watchdog):
+            <code>sudo bash deploy/install-ots-watchdog.sh &lt;user&gt;</code></p>
+          <div id="owSetup" class="hidden">
+            <p class="small warn">TAKweb may not restart the OTS services yet. One-time setup on the server (copies a small script that
+              can only restart the OTS services and allows exactly this script for the TAKweb user):</p>
+            <pre class="mf-log" id="owCmd"></pre>
+            <p class="mut small">TAKweb in Docker cannot restart services of the host – there the watchdog only reports and sends the e-mail.</p>
+          </div>
+          <details><summary>Services and the last events</summary>
+            <p class="small" id="owSvc"></p>
+            <div class="table-wrap"><table class="streams"><tbody id="owLog"></tbody></table></div>
+          </details>
+        </div>
     </section>
 
     <section class="card" data-view="video">
@@ -749,6 +781,7 @@
 <script src="/eud/vendor/milsymbol.js"></script>
 <script src="tracks.js"></script>
 <script src="network.js"></script>
+<script src="otswatch.js"></script>
 <script src="/eud/meshproto.js"></script>
 <script src="/eud/meshinstall.js"></script>
 <script src="meshflash.js"></script>

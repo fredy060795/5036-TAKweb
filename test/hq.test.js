@@ -134,3 +134,36 @@ test('hq: a device without a position yet (0,0) is online, keeps its last positi
   assert.deepEqual([d.online, d.lat, d.lon], [true, 47.5, 11.5]);
   assert.equal(hq.state().events.length, events, 'no departure event');
 });
+
+test('hq: clear all = new mission – log, events, hostile markers and offline users gone, old ones in the archive', () => {
+  const { hq } = make();
+  hq.cot(pli('A', 47, 11, { cs: 'ALPHA 1' }));
+  hq.cot(marker('H1', 'a-h-G', 'A', 'two vehicles'));
+  hq.addLog({ from: 'HQ', kind: 'Report', text: 'all quiet' });
+  hq.live.get('A').offline = true;
+  let st = hq.state();
+  assert.ok(st.log.length >= 2 && st.events.length >= 1 && st.objects.length === 1);
+  const m = hq.newMission('Exercise Nord');
+  st = hq.state();
+  assert.equal(st.mission.name, 'Exercise Nord');
+  assert.equal(st.log.length, 0);
+  assert.equal(st.events.length, 0);
+  assert.equal(st.objects.length, 0);
+  assert.equal(st.devices.length, 0);
+  assert.equal(st.archives.length, 1);
+  assert.ok(st.archives[0].log >= 2);
+  const a = hq.archive(st.archives[0].id);
+  assert.match(hq.csv(a.log), /all quiet/);
+  // new entries belong to the new mission only
+  hq.addLog({ from: 'HQ', kind: 'Report', text: 'new mission entry' });
+  assert.equal(hq.state().log.length, 1);
+  // the next clear archives this mission too; an empty mission is not archived
+  hq.newMission('Exercise Süd');
+  hq.newMission('');
+  st = hq.state();
+  assert.equal(st.archives.length, 2);
+  assert.equal(st.archives[0].name, m.name);
+  assert.match(st.mission.name, /^Mission \d{4}-/);
+  assert.ok(hq.removeArchive(st.archives[1].id));
+  assert.equal(hq.state().archives.length, 1);
+});

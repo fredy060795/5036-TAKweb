@@ -401,6 +401,24 @@ in the admin without choosing groups therefore gets **all** groups; missions wit
 - Public TAK address for the devices (put into the QR codes) and ports (8089/8446/8443).
 - "Test connection", then open registration and hand out the registration QR code.
 
+**OTS watchdog** (Settings → OpenTAKServer & registration): OTS is known to hang now and then ("OTS not reachable").
+TAKweb checks it every minute (web API and the device port 8089). After 3 failed checks in a row it restarts **only the
+OTS services**: all of them if the API hangs, only `eud_handler`/`eud_handler_ssl` if just the device connections hang,
+and nginx is only *started* when it was stopped. PostgreSQL/RabbitMQ are only started when stopped. Other websites and
+services keep running, the machine is never rebooted. At most 3 attempts per hour, then an e-mail to the admin (SMTP) and
+one attempt per hour. Plus a planned restart every day at a set time (default 04:00). One-time setup on the server
+(the admin shows the exact command):
+
+```
+sudo bash deploy/install-ots-watchdog.sh <user that runs TAKweb>
+```
+
+It installs `deploy/takweb-ots.sh` as `/usr/local/sbin/takweb-ots` (root) and one sudoers line that allows exactly this
+script (`status|restart|eud|nginx`). It also removes the old cron jobs that restarted eud_handler and PostgreSQL every
+30 minutes (server-launcher OTS installer; backup in `/root/crontab-before-takweb-watchdog`) – restarting the database
+under a running OTS can itself make OTS hang; the admin warns while they are still there. TAKweb in Docker cannot restart host services – there it only reports. `OTS_WATCH=0`
+switches the watchdog off.
+
 **Security:** the passwords of the TAK accounts and the OTS admin password are stored in `DATA_DIR/db.json`
 (file mode 600) so the access page can show the data; the access link is secret (48 characters) and
 worthless after blocking/deleting. Registrations are limited to 5 per hour and IP.

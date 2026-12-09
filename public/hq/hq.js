@@ -70,10 +70,16 @@ let S = { devices: [], objects: [], fences: [], units: [], log: [], events: [], 
 let seq = -1;           // last event seen
 let firstLoad = true;
 const allEvents = [];
+let missionId = null;   // current HQ mission (lib/hq.js newMission)
+let arcDrawn = '';
 
 async function poll() {
   try {
     const r = await api('state?since=' + Math.max(0, seq));
+    // a new mission ("Clear all" or a new mission recording): start the lists empty on every HQ screen
+    const mid = (r.mission || {}).id || '';
+    if (missionId !== null && mid !== missionId) { allEvents.length = 0; arcDrawn = ''; }
+    missionId = mid;
     const fresh = seq >= 0 ? r.events.filter(e => e.seq > seq) : [];
     for (const e of (seq < 0 ? r.events : fresh)) allEvents.push(e);
     if (allEvents.length > 1000) allEvents.splice(0, allEvents.length - 1000);
@@ -85,6 +91,7 @@ async function poll() {
     $('srcState').title = src.message || '';
     $('recState').classList.toggle('hidden', !r.recording);
     if (r.recording) $('recState').title = 'Mission recording: ' + r.recording.name;
+    $('msnName').textContent = r.mission ? `${r.mission.name} · since ${fmtDate(r.mission.start)}` : 'No mission – everything since the start';
     if (!firstLoad) for (const e of fresh) notify(e);
     firstLoad = false;
     render();
@@ -305,6 +312,30 @@ $('ovClean').addEventListener('click', async () => {
   try { await api('clear', { method: 'POST', body: { what } }); toast('Situation cleaned up.'); } catch (e) { toast(e.message); }
 });
 
+// Clear all: everything of the current mission into the archive, the HQ starts empty (lib/hq.js newMission)
+$('btnClearAll').addEventListener('click', async () => {
+  const name = prompt('CLEAR ALL for every HQ screen: events, situation log, hostile and other markers, offline users.\n'
+    + 'The old entries stay in the archive (Situation log → Earlier missions, CSV).\n\nName of the new mission (optional):', '');
+  if (name === null) return;
+  try { await api('mission', { method: 'POST', body: { name } }); toast('Cleared – new mission started.'); } catch (e) { toast(e.message); }
+});
+function renderArchives() {
+  const a = S.archives || [];
+  const key = JSON.stringify(a);
+  if (key === arcDrawn) return;
+  arcDrawn = key;
+  $('arcCount').textContent = a.length ? `(${a.length})` : '(none)';
+  $('arcTable').tBodies[0].replaceChildren(...a.map(x => el('tr', {},
+    el('td', { text: x.name }), el('td', { text: fmtDate(x.start) }), el('td', { text: fmtDate(x.end) }),
+    el('td', { text: `${x.log} log, ${x.events} events` }),
+    el('td', {}, el('a', { class: 'btn', href: `/api/admin/hq/archive/${x.id}.csv`, text: 'CSV' }), ' ',
+      el('button', { type: 'button', class: 'danger', text: '✕', title: 'Delete this mission from the archive', onclick: async () => {
+        if (!confirm(`Delete "${x.name}" from the archive for good?`)) return;
+        try { await api('archive/' + x.id, { method: 'DELETE' }); } catch (e) { toast(e.message); }
+      } })))));
+  if (!a.length) $('arcTable').tBodies[0].append(el('tr', {}, el('td', { colspan: '5', class: 'mut', text: 'No earlier missions yet.' })));
+}
+
 function renderEvents(box, list) {
   box.replaceChildren(...list.map(e => el('li', { class: e.kind }, el('time', { text: fmtTime(e.t) }), e.text)));
   if (!list.length) box.append(el('li', { class: 'mut', text: 'Nothing yet.' }));
@@ -437,6 +468,7 @@ function renderLog() {
       s.value = v;
     }
   }
+  renderArchives();
   if ($('lgKind').options.length !== S.kinds.length) $('lgKind').replaceChildren(...S.kinds.map(k => el('option', { value: k, text: k })));
   const rows = S.log.slice().reverse();
   const start = S.log.length;
