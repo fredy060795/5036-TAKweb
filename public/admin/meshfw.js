@@ -588,7 +588,6 @@ function setupError() {
   if ($('suMqtt').checked && !$('suMqtt').disabled && !$('suChan').value) return 'For MQTT choose the mesh channel of the OTS (its link has the uplink to the server).';
   if ($('suPsk').value && $('suPsk').value.length < 8) return 'The WLAN password needs at least 8 characters (or leave it empty for an open WLAN).';
   if (new TextEncoder().encode(ssid).length > 32) return 'The WLAN name may have at most 32 characters.';
-  if (/:\/\/|\s{2,}|^\s|\.local\b/i.test(ssid)) return `"${ssid}" is not a WLAN name (it looks like an address) – enter only the name, e.g. MESH-10, or leave it empty.`;
   return '';
 }
 function setupJob(d, info = {}) {
