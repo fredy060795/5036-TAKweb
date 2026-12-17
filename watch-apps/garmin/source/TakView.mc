@@ -186,6 +186,10 @@ class TakView extends WatchUi.View {
         if (!c.error.equals("")) {
             dc.setColor(COLOR_UNKNOWN, Graphics.COLOR_TRANSPARENT);
             bottom = short(c.error, 16);
+        } else if (c.data != null && c.data["ln"] != null && !"connected".equals(c.data["ln"])) {
+            // the server has no TAK connection for this watch (yet): say why instead of an empty radar
+            dc.setColor(linkColor(c), Graphics.COLOR_TRANSPARENT);
+            bottom = short("TAK: " + c.data["lm"], 16);
         } else if (near != null && near["d"] != null) {
             dc.setColor(kindColor(near["k"]), Graphics.COLOR_TRANSPARENT);
             bottom = short(near["n"], 7) + " " + dist(near["d"]) + " " + dir(near["b"]);
