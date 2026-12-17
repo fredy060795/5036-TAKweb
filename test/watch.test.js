@@ -15,7 +15,7 @@ function make() {
     TakLink: class { constructor(o) { Object.assign(this, o); this.sent = []; links.push(this); } start() { this.onStatus('connected', ''); } send(x) { this.sent.push(x); } stop() { this.stopped = true; } },
   };
   const u = { id: 'u1', username: 'alpha1', password: 'pw', callsign: 'ALPHA 1', status: 'active', team: 't1', role: 'Team Lead' };
-  const users = { list: () => [u], save() {}, team: () => ({ name: 'Cyan' }) };
+  const users = { list: () => [u], save() {}, team: () => ({ name: 'Alpha squad', color: 'Yellow' }) };
   const data = {};
   const hub = new WatchHub({ tak, users, local: () => ({ host: 'tak.test', port: 8089, enrollPort: 8446 }), data: () => data, save() {} });
   clearInterval(hub.timer);
@@ -71,7 +71,7 @@ test('watch: own GPS -> PLI as the user with team, role and status', async () =>
   assert.match(xml, /uid="WATCH-alpha1"/);
   assert.match(xml, /type="a-f-G-U-C"/);
   assert.match(xml, /callsign="ALPHA 1"/);
-  assert.match(xml, /<__group name="Cyan" role="Team Lead"\/>/);
+  assert.match(xml, /<__group name="Yellow" role="Team Lead"\/>/);
   assert.match(xml, /<remarks>Help<\/remarks>/);
   const st = await hub.state(u);
   assert.equal(st.me.src, 'watch');

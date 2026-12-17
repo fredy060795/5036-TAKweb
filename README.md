@@ -423,6 +423,21 @@ switches the watchdog off.
 (file mode 600) so the access page can show the data; the access link is secret (48 characters) and
 worthless after blocking/deleting. Registrations are limited to 5 per hour and IP.
 
+## Data packages and map editor (admin)
+
+Admin → **Data packages**: the data packages on the TAK server, like the OTS page – upload (`.zip` as it is, `.kml`/`.kmz`
+are wrapped into a data package), **install on enrollment / on connection**, download, delete, add to a Data Sync
+mission, open in the map editor.
+
+Admin → **Map editor (overlays)**: draw own overlays on the map – **points** with a military symbol (MIL-STD-2525:
+hostile, friendly, neutral, unknown) or a plain dot, **lines**, **areas**, **rectangles**, **circles**, each with name,
+colour and note. Open a KML/KMZ/data package to change it. Save as **KMZ** or **KML** (Google Earth and others), as a
+**data package** to download, or straight onto the TAK server (install on enrollment/connection) and into a **mission**
+– its members get it in ATAK/TAKweb and on their watches. In the data package lines and areas are KML and symbols are CoT
+(ATAK and TAKweb show the right symbol); `takweb-map.json` inside lets the editor open it again exactly as it was. The
+draft stays in the browser until "New". Uploads use the OTS admin API (else the Marti API with a certificate of the OTS
+admin login, enrolled once); missions are filled over the Marti API.
+
 ## Smartwatch (TAKweb Watch, `/eud/watch`)
 
 A very small EUD for the wrist: **radar** (friends blue, hostiles red, distance rings, zoom), **list** (nearest first,
