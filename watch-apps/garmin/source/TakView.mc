@@ -184,9 +184,10 @@ class TakView extends WatchUi.View {
 
         // range at the top, link state as a dot next to it
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, 4, Graphics.FONT_XTINY, dist(range), Graphics.TEXT_JUSTIFY_CENTER);
+        var ty = (h * 0.06).toNumber();
+        dc.drawText(cx, ty, Graphics.FONT_XTINY, dist(range), Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(linkColor(c), Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx + dc.getTextWidthInPixels(dist(range), Graphics.FONT_XTINY) / 2 + 6, 4 + fh / 2, 3);
+        dc.fillCircle(cx + dc.getTextWidthInPixels(dist(range), Graphics.FONT_XTINY) / 2 + 6, ty + fh / 2, 3);
 
         // nearest hostile (else nearest contact) at the bottom, short enough for round screens
         var near = null;
@@ -199,22 +200,26 @@ class TakView extends WatchUi.View {
         if (near == null && list.size() > 0) {
             near = list[0];
         }
+        // the text is cut to the width the (round) screen has at this height
+        var by = (h * 0.78).toNumber() - fh;
+        var bw = 2 * halfWidth(by, fh, w, h);
         var bottom = "";
         if (!c.error.equals("")) {
             dc.setColor(COLOR_UNKNOWN, Graphics.COLOR_TRANSPARENT);
-            bottom = short(c.error, 16);
+            bottom = fit(dc, c.error, Graphics.FONT_XTINY, bw);
         } else if (c.data != null && c.data["ln"] != null && !"connected".equals(c.data["ln"])) {
             // the server has no TAK connection for this watch (yet): say why instead of an empty radar
             dc.setColor(linkColor(c), Graphics.COLOR_TRANSPARENT);
-            bottom = short("TAK: " + c.data["lm"], 16);
+            bottom = fit(dc, "TAK: " + c.data["lm"], Graphics.FONT_XTINY, bw);
         } else if (near != null && near["d"] != null) {
             dc.setColor(kindColor(near["k"]), Graphics.COLOR_TRANSPARENT);
-            bottom = short(near["n"], 7) + " " + dist(near["d"]) + " " + dir(near["b"]);
+            var dd = " " + dist(near["d"]) + " " + dir(near["b"]);
+            bottom = fit(dc, short(near["n"], 12), Graphics.FONT_XTINY, bw - dc.getTextWidthInPixels(dd, Graphics.FONT_XTINY)) + dd;
         } else {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             bottom = c.fix == null ? "no GPS yet" : "no contacts";
         }
-        dc.drawText(cx, h - 2 * fh - 2, Graphics.FONT_XTINY, bottom, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, by, Graphics.FONT_XTINY, bottom, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // map features: x/y in metres from the server's reference point; moved by my own GPS since then
@@ -297,6 +302,17 @@ class TakView extends WatchUi.View {
         }
         var tw = dc.getTextWidthInPixels(text, Graphics.FONT_XTINY);
         var th = dc.getFontHeight(Graphics.FONT_XTINY);
+        // at the edge of a round screen: moved inwards, left out where there is no room at all
+        var half = halfWidth(y, th, dc.getWidth(), dc.getHeight());
+        var mid = dc.getWidth() / 2;
+        if (2 * half < tw) {
+            return;
+        }
+        if (x - tw / 2 < mid - half) {
+            x = mid - half + tw / 2;
+        } else if (x + tw / 2 > mid + half) {
+            x = mid + half - tw / 2;
+        }
         var x0 = x - tw / 2;
         for (var i = 0; i < labels.size(); i++) {
             var b = labels[i];
@@ -314,67 +330,116 @@ class TakView extends WatchUi.View {
         var h = dc.getHeight();
         var font = Graphics.FONT_XTINY;
         var fh = dc.getFontHeight(font);
-        var round = System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_ROUND;
-        var top = (h * 0.17).toNumber();
-        var foot = (h * 0.83).toNumber();
+        var top = (h * 0.19).toNumber();
         var rh = fh + 2;
-        rows = (foot - top - fh) / rh;
+        // rows down to 80 % of the height, the footer right below them (round screens are narrow at the bottom)
+        rows = ((h * 0.80).toNumber() - top - 4 - fh) / rh;
         if (rows < 1) {
             rows = 1;
         }
+        var foot = top + 4 + rows * rh + 2;
 
         // header: callsign, status
         var d = c.data;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var head = short(d["cs"], 12) + (c.status.equals("") ? "" : " - " + c.status);
-        dc.drawText(w / 2, top - fh, font, head, Graphics.TEXT_JUSTIFY_CENTER);
+        var head = short(d["cs"], 16) + (c.status.equals("") ? "" : " - " + c.status);
+        dc.drawText(w / 2, top - fh, font, fit(dc, head, font, 2 * halfWidth(top - fh, fh, w, h)), Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(linkColor(c), Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(w * 0.2, top + 1, w * 0.6, 1);
 
+        // rows: symbol, name (cut to what is left), distance and direction on the right
         var list = contacts();
-        var max = w < 220 ? 9 : 13;
         for (var i = scroll; i < list.size() && i < scroll + rows; i++) {
             var k = list[i];
             var y = top + 4 + (i - scroll) * rh;
-            var x0 = 6;
-            if (round) {
-                var dy = y + fh / 2 - h / 2;
-                if (dy < 0) {
-                    dy = -dy;
-                }
-                var half = Math.sqrt((h / 2) * (h / 2) - dy * dy);
-                x0 = (w / 2 - half + 6).toNumber();
-            }
+            var half = halfWidth(y, fh, w, h);
+            var x0 = (w / 2 - half).toNumber();
+            var x1 = (w / 2 + half).toNumber();
+            var dd = dist(k["d"]) + " " + dir(k["b"]);
+            var ddw = dc.getTextWidthInPixels(dd, font);
             marker(dc, k["k"], x0 + 5, y + fh / 2, 4);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(x0 + 13, y, font, short(k["n"], max), Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(x0 + 12, y, font, fit(dc, short(k["n"], 20), font, x1 - x0 - 12 - ddw - 4), Graphics.TEXT_JUSTIFY_LEFT);
             dc.setColor(kindColor(k["k"]), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w - x0, y, font, dist(k["d"]) + " " + dir(k["b"]), Graphics.TEXT_JUSTIFY_RIGHT);
+            dc.drawText(x1, y, font, dd, Graphics.TEXT_JUSTIFY_RIGHT);
         }
 
-        // footer: count, sent positions or the last error
+        // footer: the last error, else count, map state and sent positions – what does not fit is left out (sent first)
+        var fw = 2 * halfWidth(foot, fh, w, h);
         var foot1 = "";
         if (!c.error.equals("")) {
             dc.setColor(COLOR_UNKNOWN, Graphics.COLOR_TRANSPARENT);
-            foot1 = short(c.error, 22);
+            foot1 = fit(dc, c.error, font, fw);
         } else {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            // short for round screens: "5 ct  GPS 3  map 12"
-            foot1 = list.size().toString() + " ct" + (c.sendPos ? (c.fix == null ? "  no GPS" : "  sent " + c.sent.toString()) : "  send off");
+            var mapTxt = "";
             if (c.showMap) {
                 var md = c.mapData;
                 if (c.mapImgErr == 409 || (md != null && md["ref"] == null)) {
-                    foot1 = foot1 + "  map: no pos";
+                    mapTxt = "map: no pos";
                 } else if (c.mapImgErr != 0) {
-                    foot1 = foot1 + "  map err " + c.mapImgErr.toString();
+                    mapTxt = "map err " + c.mapImgErr.toString();
                 } else if (c.mapImg != null) {
-                    foot1 = foot1 + "  map ok";
+                    mapTxt = "map ok";
                 } else {
-                    foot1 = foot1 + "  map ..";
+                    mapTxt = "map ..";
                 }
             }
+            var gps = c.sendPos ? (c.fix == null ? "no GPS" : "sent " + c.sent.toString()) : "send off";
+            var n = list.size().toString() + " ct";
+            var options = [n + "  " + gps + (mapTxt.equals("") ? "" : "  " + mapTxt), n + (mapTxt.equals("") ? "  " + gps : "  " + mapTxt), mapTxt.equals("") ? n : mapTxt];
+            foot1 = options[options.size() - 1];
+            for (var j = 0; j < options.size(); j++) {
+                if (dc.getTextWidthInPixels(options[j], font) <= fw) {
+                    foot1 = options[j];
+                    break;
+                }
+            }
+            foot1 = fit(dc, foot1, font, fw);
         }
         dc.drawText(w / 2, foot, font, foot1, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // half the width the screen has for a text line from y to y + fh (round screens: where the line is narrower)
+    function halfWidth(y, fh, w, h) {
+        var shape = System.getDeviceSettings().screenShape;
+        if (shape != System.SCREEN_SHAPE_ROUND) {
+            return w / 2 - 4;
+        }
+        var r = (w < h ? w : h) / 2.0;
+        var a = y + fh * 0.2 - h / 2.0; // the glyphs, not the empty space above and below them
+        var b = y + fh * 0.85 - h / 2.0;
+        if (a < 0) {
+            a = -a;
+        }
+        if (b < 0) {
+            b = -b;
+        }
+        var dy = a > b ? a : b;
+        if (dy >= r - 2) {
+            return 0;
+        }
+        return (Math.sqrt(r * r - dy * dy) - 5).toNumber();
+    }
+
+    // the text cut (with ".") so that it is at most maxw pixels wide
+    function fit(dc, text, font, maxw) {
+        if (text == null) {
+            return "";
+        }
+        text = text.toString();
+        if (dc.getTextWidthInPixels(text, font) <= maxw) {
+            return text;
+        }
+        var n = text.length() - 1;
+        while (n > 0) {
+            var t = text.substring(0, n) + ".";
+            if (dc.getTextWidthInPixels(t, font) <= maxw) {
+                return t;
+            }
+            n -= 1;
+        }
+        return "";
     }
 
     // frames as in MIL-STD-2525 / APP-6: friend rectangle, hostile diamond, neutral square, unknown quatrefoil,
