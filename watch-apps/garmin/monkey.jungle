@@ -1,2 +1,97 @@
 # defaults: sources in source/, resources in resources/, German texts in resources-deu/
 project.manifest = manifest.xml
+
+# Launcher icon (TAKweb logo) in the size each watch expects – 40×40 (resources/) for the others.
+# Sizes as in the Connect IQ device files; icons made from public/assets/brand/takweb-logo.png (lanczos).
+# launcher icon 26x26
+instinctcrossover.resourcePath = $(instinctcrossover.resourcePath);resources-launcher-26-26
+# launcher icon 30x30
+legacyherocaptainmarvel.resourcePath = $(legacyherocaptainmarvel.resourcePath);resources-launcher-30-30
+legacysagarey.resourcePath = $(legacysagarey.resourcePath);resources-launcher-30-30
+vivoactive4s.resourcePath = $(vivoactive4s.resourcePath);resources-launcher-30-30
+# launcher icon 33x33
+vivoactive3.resourcePath = $(vivoactive3.resourcePath);resources-launcher-33-33
+vivoactive3m.resourcePath = $(vivoactive3m.resourcePath);resources-launcher-33-33
+vivoactive3mlte.resourcePath = $(vivoactive3mlte.resourcePath);resources-launcher-33-33
+# launcher icon 35x35
+fr55.resourcePath = $(fr55.resourcePath);resources-launcher-35-35
+legacyherofirstavenger.resourcePath = $(legacyherofirstavenger.resourcePath);resources-launcher-35-35
+legacysagadarthvader.resourcePath = $(legacysagadarthvader.resourcePath);resources-launcher-35-35
+vivoactive4.resourcePath = $(vivoactive4.resourcePath);resources-launcher-35-35
+# launcher icon 36x36
+fenix5s.resourcePath = $(fenix5s.resourcePath);resources-launcher-36-36
+fenixchronos.resourcePath = $(fenixchronos.resourcePath);resources-launcher-36-36
+venusq.resourcePath = $(venusq.resourcePath);resources-launcher-36-36
+venusqm.resourcePath = $(venusqm.resourcePath);resources-launcher-36-36
+# launcher icon 38x38
+instinctcrossoveramoled.resourcePath = $(instinctcrossoveramoled.resourcePath);resources-launcher-38-38
+# launcher icon 52x52
+instincte40mm.resourcePath = $(instincte40mm.resourcePath);resources-launcher-52-52
+# launcher icon 54x54
+fr165.resourcePath = $(fr165.resourcePath);resources-launcher-54-54
+fr165m.resourcePath = $(fr165m.resourcePath);resources-launcher-54-54
+fr170.resourcePath = $(fr170.resourcePath);resources-launcher-54-54
+fr170m.resourcePath = $(fr170m.resourcePath);resources-launcher-54-54
+fr57042mm.resourcePath = $(fr57042mm.resourcePath);resources-launcher-54-54
+fr70.resourcePath = $(fr70.resourcePath);resources-launcher-54-54
+instinct2s.resourcePath = $(instinct2s.resourcePath);resources-launcher-54-54
+venu441mm.resourcePath = $(venu441mm.resourcePath);resources-launcher-54-54
+vivoactive6.resourcePath = $(vivoactive6.resourcePath);resources-launcher-54-54
+# launcher icon 56x56
+approachs50.resourcePath = $(approachs50.resourcePath);resources-launcher-56-56
+vivoactive5.resourcePath = $(vivoactive5.resourcePath);resources-launcher-56-56
+# launcher icon 60x60
+approachs7243mm.resourcePath = $(approachs7243mm.resourcePath);resources-launcher-60-60
+d2air.resourcePath = $(d2air.resourcePath);resources-launcher-60-60
+d2mach1.resourcePath = $(d2mach1.resourcePath);resources-launcher-60-60
+descentg2.resourcePath = $(descentg2.resourcePath);resources-launcher-60-60
+descentmk343mm.resourcePath = $(descentmk343mm.resourcePath);resources-launcher-60-60
+descentmk351mm.resourcePath = $(descentmk351mm.resourcePath);resources-launcher-60-60
+epix2.resourcePath = $(epix2.resourcePath);resources-launcher-60-60
+epix2pro42mm.resourcePath = $(epix2pro42mm.resourcePath);resources-launcher-60-60
+epix2pro47mm.resourcePath = $(epix2pro47mm.resourcePath);resources-launcher-60-60
+epix2pro51mm.resourcePath = $(epix2pro51mm.resourcePath);resources-launcher-60-60
+fenix843mm.resourcePath = $(fenix843mm.resourcePath);resources-launcher-60-60
+fenix943mm.resourcePath = $(fenix943mm.resourcePath);resources-launcher-60-60
+fenix9pro43mm.resourcePath = $(fenix9pro43mm.resourcePath);resources-launcher-60-60
+fenixe.resourcePath = $(fenixe.resourcePath);resources-launcher-60-60
+fr265.resourcePath = $(fr265.resourcePath);resources-launcher-60-60
+fr265s.resourcePath = $(fr265s.resourcePath);resources-launcher-60-60
+instinct3amoled45mm.resourcePath = $(instinct3amoled45mm.resourcePath);resources-launcher-60-60
+instinct3amoled50mm.resourcePath = $(instinct3amoled50mm.resourcePath);resources-launcher-60-60
+marq2.resourcePath = $(marq2.resourcePath);resources-launcher-60-60
+marq2aviator.resourcePath = $(marq2aviator.resourcePath);resources-launcher-60-60
+marq3.resourcePath = $(marq3.resourcePath);resources-launcher-60-60
+venu.resourcePath = $(venu.resourcePath);resources-launcher-60-60
+venud.resourcePath = $(venud.resourcePath);resources-launcher-60-60
+# launcher icon 61x61
+venu2s.resourcePath = $(venu2s.resourcePath);resources-launcher-61-61
+# launcher icon 62x62
+descentg1.resourcePath = $(descentg1.resourcePath);resources-launcher-62-62
+instinct2.resourcePath = $(instinct2.resourcePath);resources-launcher-62-62
+instinct2x.resourcePath = $(instinct2x.resourcePath);resources-launcher-62-62
+instinct3solar45mm.resourcePath = $(instinct3solar45mm.resourcePath);resources-launcher-62-62
+instincte45mm.resourcePath = $(instincte45mm.resourcePath);resources-launcher-62-62
+# launcher icon 65x65
+approachs7247mm.resourcePath = $(approachs7247mm.resourcePath);resources-launcher-65-65
+d2mach2.resourcePath = $(d2mach2.resourcePath);resources-launcher-65-65
+d2mach2pro.resourcePath = $(d2mach2pro.resourcePath);resources-launcher-65-65
+fenix847mm.resourcePath = $(fenix847mm.resourcePath);resources-launcher-65-65
+fenix8pro47mm.resourcePath = $(fenix8pro47mm.resourcePath);resources-launcher-65-65
+fenix947mm.resourcePath = $(fenix947mm.resourcePath);resources-launcher-65-65
+fenix9pro47mm.resourcePath = $(fenix9pro47mm.resourcePath);resources-launcher-65-65
+fenix9pro51mm.resourcePath = $(fenix9pro51mm.resourcePath);resources-launcher-65-65
+fr57047mm.resourcePath = $(fr57047mm.resourcePath);resources-launcher-65-65
+fr965.resourcePath = $(fr965.resourcePath);resources-launcher-65-65
+fr970.resourcePath = $(fr970.resourcePath);resources-launcher-65-65
+venu445mm.resourcePath = $(venu445mm.resourcePath);resources-launcher-65-65
+venux1.resourcePath = $(venux1.resourcePath);resources-launcher-65-65
+# launcher icon 70x70
+approachs7042mm.resourcePath = $(approachs7042mm.resourcePath);resources-launcher-70-70
+d2airx10.resourcePath = $(d2airx10.resourcePath);resources-launcher-70-70
+venu2.resourcePath = $(venu2.resourcePath);resources-launcher-70-70
+venu2plus.resourcePath = $(venu2plus.resourcePath);resources-launcher-70-70
+venu3.resourcePath = $(venu3.resourcePath);resources-launcher-70-70
+venu3s.resourcePath = $(venu3s.resourcePath);resources-launcher-70-70
+# launcher icon 80x80
+approachs7047mm.resourcePath = $(approachs7047mm.resourcePath);resources-launcher-80-80
