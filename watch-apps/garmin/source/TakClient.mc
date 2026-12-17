@@ -2,6 +2,7 @@
 import Toybox.Application;
 import Toybox.Communications;
 import Toybox.Lang;
+import Toybox.PersistedContent;
 import Toybox.Math;
 import Toybox.Position;
 import Toybox.Time;
@@ -89,7 +90,7 @@ class TakClient {
         return Time.now().value();
     }
 
-    function onTick() {
+    function onTick() as Void {
         if (!configured()) {
             return;
         }
@@ -113,14 +114,15 @@ class TakClient {
         }, method(:onState));
     }
 
-    function onState(code, body) {
+    function onState(code as Number, body as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
         busyState = false;
         if (code == 200 && body instanceof Dictionary) {
-            data = body;
+            var d = body as Dictionary;
+            data = d;
             error = "";
             lastState = now();
-            if (!statusKnown && body["st"] != null) {
-                status = body["st"];
+            if (!statusKnown && d["st"] != null) {
+                status = d["st"];
                 statusKnown = true;
             }
         } else {
@@ -143,12 +145,13 @@ class TakClient {
         }, method(:onPos));
     }
 
-    function onPos(code, body) {
+    function onPos(code as Number, body as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
         busyPos = false;
-        if (code == 200 && body instanceof Dictionary && body["ok"] == true) {
+        var d = body instanceof Dictionary ? (body as Dictionary) : null;
+        if (code == 200 && d != null && d["ok"] == true) {
             sent += 1;
-        } else if (code == 200 && body instanceof Dictionary && body["error"] != null) {
-            error = "TAK: " + body["error"];
+        } else if (code == 200 && d != null && d["error"] != null) {
+            error = "TAK: " + d["error"];
         } else if (code != 200) {
             error = describe(code, body);
         }
@@ -170,22 +173,29 @@ class TakClient {
         return DEFAULT_STATUSES;
     }
 
-    function onPosition(info) {
-        if (info.position == null || info.accuracy == null || info.accuracy < Position.QUALITY_POOR) {
+    function onPosition(info as Position.Info) as Void {
+        var p = info.position;
+        var q = info.accuracy;
+        if (p == null || q == null || q < Position.QUALITY_POOR) {
             return;
         }
-        fix = info.position.toDegrees();
-        acc = info.accuracy >= Position.QUALITY_GOOD ? 5 : (info.accuracy >= Position.QUALITY_USABLE ? 15 : 50);
-        course = info.heading == null ? 0.0 : Math.toDegrees(info.heading);
+        fix = p.toDegrees();
+        acc = q >= Position.QUALITY_GOOD ? 5 : (q >= Position.QUALITY_USABLE ? 15 : 50);
+        var hd = info.heading;
+        course = hd == null ? 0.0 : Math.toDegrees(hd);
         if (course < 0) {
             course += 360.0;
         }
-        speed = info.speed == null ? 0.0 : info.speed;
+        var sp = info.speed;
+        speed = sp == null ? 0.0 : sp;
     }
 
     function describe(code, body) {
-        if (body instanceof Dictionary && body["error"] != null) {
-            return body["error"];
+        if (body instanceof Dictionary) {
+            var e = (body as Dictionary)["error"];
+            if (e != null) {
+                return e.toString();
+            }
         }
         if (code == 401) {
             return "Watch link not valid (any more). Ask the admin for a new one.";

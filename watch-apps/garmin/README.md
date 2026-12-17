@@ -55,8 +55,9 @@ with at most one report every 5 minutes). Status changes are sent with the next 
 4. **Simulator**: `connectiq` (start the simulator), then `monkeydo bin/TAKweb-fenix7.prg fenix7`. In the simulator,
    Settings → App settings set the watch link; the simulator reaches the server directly (no phone).
 
-Devices: add/remove `<iq:product id="…"/>` in `manifest.xml` (ids as in the SDK Manager), e.g. fenix 8, Instinct 3,
-Venu X1, Forerunner 570/970, MARQ.
+Devices: all Garmin watches with Connect IQ 3.1 or newer (fēnix 5 and newer, epix, Enduro, Forerunner, Instinct,
+Venu, vívoactive 3–6, MARQ, D2, Descent, Approach) – the list is in `manifest.xml`. A device the SDK does not know
+yet: download it in the SDK Manager, or remove its line.
 
 ## Install
 
