@@ -40,6 +40,7 @@ const meshsite = require('./lib/meshsite');
 const { Netmap, hexId } = require('./lib/netmap');
 const { FirmwareLibrary } = require('./lib/firmware');
 const { OtsWatch } = require('./lib/otswatch');
+const { WatchHub } = require('./lib/watch');
 
 const config = {
   port: process.env.PORT ? Number(process.env.PORT) : 5036,
@@ -659,6 +660,17 @@ async function handleTakAdmin(req, res, route) {
   if (route === 'join-qr.svg' && method === 'GET') {
     return send(res, 200, await QRCode.toString(publicBase(req) + '/join/', { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }), 'image/svg+xml');
   }
+  // personal smartwatch link (/eud/watch): show (creates it), new (the old one stops working), delete
+  const wm = /^user\/([a-f0-9]+)\/watch(\.svg)?$/.exec(route);
+  if (wm) {
+    const u = takUsers.get(wm[1]);
+    if (!u.username) return json(res, 400, { error: 'This user has no TAK account yet.' });
+    if (method === 'DELETE') { watchHub.revoke(u); return json(res, 200, { ok: true }); }
+    if (method === 'POST') watchHub.token(u, true);
+    const link = watchLink(req, u);
+    if (wm[2]) return send(res, 200, await QRCode.toString(link, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }), 'image/svg+xml');
+    return json(res, 200, { link });
+  }
   if (method === 'GET') {
     const m = /^user\/([a-f0-9]+)\/link$/.exec(route);
     if (m) return json(res, 200, { link: accessLink(req, takUsers.get(m[1])) });
@@ -712,6 +724,20 @@ async function handleTakAdmin(req, res, route) {
   else if (action === 'qr') u = await takUsers.newQr(id);
   else return json(res, 404, { error: 'Unknown request.' });
   return json(res, 200, { ok: true, user: takUsers.adminView(u) });
+}
+
+// smartwatch: personal link (#w=token in the page, sent as X-Watch-Token or ?w=)
+async function handleWatchApi(req, res, route) {
+  const q = new URL(req.url, 'http://x').searchParams;
+  const u = watchHub.userOf(String(req.headers['x-watch-token'] || q.get('w') || ''));
+  if (!u) return json(res, 401, { error: 'This watch link is not valid (any more) – ask the admin for a new one.' });
+  if (!takUsers.otsConfigured()) return json(res, 503, { error: 'OpenTAKServer is not set up on this TAKweb server.' });
+  res.setHeader('Cache-Control', 'no-store');
+  if (route === 'state' && req.method === 'GET') return json(res, 200, await watchHub.state(u));
+  if (route === 'pos' && req.method === 'POST') {
+    try { return json(res, 200, await watchHub.position(u, await readJson(req, 4096))); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  return json(res, 404, { error: 'Not found' });
 }
 
 function takSettings() {
@@ -896,6 +922,13 @@ const otsWatch = new OtsWatch({
   },
 });
 if (process.env.OTS_WATCH !== '0') otsWatch.start();
+
+// smartwatches (/eud/watch, lib/watch.js): TAKweb holds the TAK connection with the user's certificate for the watch
+const watchHub = new WatchHub({
+  tak, users: takUsers, local: () => fedLocal(), log,
+  data: () => store.data.watch || (store.data.watch = {}), save: () => store.save(),
+});
+const watchLink = (req, u) => publicBase(req) + '/eud/watch/#w=' + watchHub.token(u);
 
 // HQ pages: live picture, geofences, warnings, situation log (lib/hq.js)
 const hq = new Hq({ data: () => store.data.hq || (store.data.hq = {}), save: () => store.save(), log });
@@ -1975,6 +2008,7 @@ async function handle(req, res) {
       }
     }
     if (p === '/api/app/register' && req.method === 'POST') return await handleRegister(req, res);
+    if (p.startsWith('/api/watch/')) return await handleWatchApi(req, res, p.slice(11));
     if (p.startsWith('/api/eud/')) return await handleEudApi(req, res, p.slice(9));
     if (p.startsWith('/api/access/')) return await handleAccessApi(req, res, p.slice(12));
     if (p === '/join' || p === '/access') return send(res, 302, '', 'text/plain', { Location: p + '/' });

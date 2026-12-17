@@ -423,6 +423,28 @@ switches the watchdog off.
 (file mode 600) so the access page can show the data; the access link is secret (48 characters) and
 worthless after blocking/deleting. Registrations are limited to 5 per hour and IP.
 
+## Smartwatch (TAKweb Watch, `/eud/watch`)
+
+A very small EUD for the wrist: **radar** (friends blue, hostiles red, distance rings, zoom), **list** (nearest first,
+distance and direction), **map** (zoom, tap a contact in the list) and a **menu** (own position to the server on/off,
+interval, status OK / Moving / Halt / Contact / Help – the status goes into the position report).
+
+The watch never connects to the TAK server itself: TAKweb holds the TAK connection **for** the watch with the user's own
+certificate (enrolled once on the server). OTS therefore delivers exactly what this user may see (teams, groups), and
+the watch's position arrives as the user (`WATCH-<username>`, same callsign, team and role). Admin → Users → user →
+**⌚ Watch link**: personal link and QR code (`…/eud/watch/#w=…`), new link or removal at any time.
+
+| Watch | How |
+|---|---|
+| Wear OS / Galaxy Watch | open the link in the watch browser (e.g. Samsung Internet) – the watch's GPS is sent |
+| Apple Watch | send the link to yourself in Messages and tap it on the watch – this web view has no GPS: distances use the phone (TAKweb/ATAK with the same callsign), the watch sends nothing |
+| Garmin | no browser – needs a Connect IQ app on the same API (planned) |
+| Phone on the wrist | open the link |
+
+API for native watch apps (header `X-Watch-Token` or `?w=`): `GET /api/watch/state` (own position and its source, the
+contacts with `dist` in m and `brg` in degrees, nearest first), `POST /api/watch/pos` (`lat`, `lon`, `acc`, `course`,
+`speed`, `status`). A session ends 10 minutes after the last request.
+
 ## Clear map on all devices (after a mission)
 
 Admin → **Clear map (all devices)**: choose what to remove (markers by affiliation, other points, drawings & routes,
