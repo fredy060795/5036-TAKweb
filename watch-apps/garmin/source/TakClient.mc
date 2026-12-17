@@ -28,10 +28,14 @@ class TakClient {
     var speed = 0.0;
     var sent = 0;         // positions accepted by the server
     var lastState = 0;    // time of the last good state answer (s)
+    var mapData = null;   // last answer of /api/watch/map?lite=1: { ref: [lat, lon], f: [{ n, t, c, k, p: [x, y, ...] }] }
+    var showMap = true;   // draw the map content (missions, data packages, drawings) in the radar
 
     hidden var timer = null;
     hidden var busyState = false;
     hidden var busyPos = false;
+    hidden var busyMap = false;
+    hidden var lastMap = 0;
     hidden var lastPoll = 0;
     hidden var lastSent = 0;
 
@@ -63,9 +67,13 @@ class TakClient {
         }
         var sp = Application.Properties.getValue("sendPos");
         sendPos = sp == null ? true : sp;
+        var sm = Application.Properties.getValue("showMap");
+        showMap = sm == null ? true : sm;
         data = null;
+        mapData = null;
         error = "";
         lastPoll = 0;
+        lastMap = 0;
     }
 
     function configured() {
@@ -97,6 +105,8 @@ class TakClient {
         var t = now();
         if (!busyState && t - lastPoll >= (visible ? 4 : 15)) {
             poll();
+        } else if (showMap && visible && data != null && !busyMap && !busyState && t - lastMap >= 60) {
+            pollMap();
         }
         if (sendPos && fix != null && !busyPos && t - lastSent >= interval) {
             sendPosition();
@@ -129,6 +139,35 @@ class TakClient {
             error = describe(code, body);
         }
         WatchUi.requestUpdate();
+    }
+
+    // map content around me, every minute (the server keeps it current)
+    function pollMap() {
+        busyMap = true;
+        lastMap = now();
+        Communications.makeWebRequest(base + "/api/watch/map", { "lite" => "1", "max" => "350", "r" => "15000" }, {
+            :method => Communications.HTTP_REQUEST_METHOD_GET,
+            :headers => { "X-Watch-Token" => token },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, method(:onMap));
+    }
+
+    function onMap(code as Number, body as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        busyMap = false;
+        if (code == 200 && body instanceof Dictionary) {
+            mapData = body as Dictionary;
+        } else if (code == -402 || code == -403) {
+            error = "Map too large for this watch.";
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function setShowMap(on) {
+        showMap = on;
+        Application.Properties.setValue("showMap", on);
+        if (on) {
+            lastMap = 0;
+        }
     }
 
     function sendPosition() {

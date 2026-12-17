@@ -447,6 +447,15 @@ contacts with `dist` in m and `brg` in degrees, nearest first), `POST /api/watch
 (`cs` callsign, `ln`/`lm` link state/message, `me` `w`/`p`/empty, `st` status, `sts` statuses, `c` contacts `{n, k: f|h|n|u, d, b}`).
 A session ends 10 minutes after the last request.
 
+**Maps on the watch**: the watch also gets the map content around it – the lines, areas and points of the KML/KMZ files
+in the **missions its user may see** (by group, without password), in **data packages pushed to the user** (kept 14 days)
+and in the **device profile**, plus drawings, routes and circles that come over the TAK connection. Map images
+(GroundOverlay) are left out. Mission changes arrive at once, everything else is loaded again every 15 minutes. Admin →
+OpenTAKServer → Missions: "⌚ Maps on watches" switches the three sources, the "⌚ Watch" column single missions.
+`GET /api/watch/map` (lat/lon, for the browser map), `?lite=1&max=400&r=15000` (integer metres around `ref`, simplified to
+the vertex budget, for Garmin). Markers use the MIL-STD-2525 / APP-6 frames and colours (friend rectangle, hostile
+diamond, neutral square, unknown quatrefoil).
+
 ## Clear map on all devices (after a mission)
 
 Admin → **Clear map (all devices)**: choose what to remove (markers by affiliation, other points, drawings & routes,

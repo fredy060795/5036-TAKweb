@@ -3,4 +3,5 @@
     <property id="watchLink" type="string"></property>
     <property id="interval" type="number">30</property>
     <property id="sendPos" type="boolean">true</property>
+    <property id="showMap" type="boolean">true</property>
 </properties>

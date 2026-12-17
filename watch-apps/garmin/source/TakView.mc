@@ -9,10 +9,11 @@ import Toybox.WatchUi;
 const RANGES = [100, 250, 500, 1000, 2000, 5000, 10000, 25000, 50000];
 const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
-const COLOR_FRIEND = 0x00CCFF;
-const COLOR_HOSTILE = 0xFF3333;
-const COLOR_NEUTRAL = 0x33DD55;
-const COLOR_UNKNOWN = 0xFFDD00;
+// MIL-STD-2525 / APP-6 fill colours: friend crystal blue, hostile red, neutral bamboo green, unknown light yellow
+const COLOR_FRIEND = 0x80E0FF;
+const COLOR_HOSTILE = 0xFF8080;
+const COLOR_NEUTRAL = 0xAAFFAA;
+const COLOR_UNKNOWN = 0xFFFF80;
 
 class TakView extends WatchUi.View {
     var mode = 0;        // 0 radar, 1 list
@@ -20,6 +21,7 @@ class TakView extends WatchUi.View {
     var scroll = 0;
     var headUp = false;  // rotate the radar with the walking direction
     hidden var rows = 4;
+    hidden var labels = [];
 
     function initialize() {
         View.initialize();
@@ -108,6 +110,8 @@ class TakView extends WatchUi.View {
                 rot = Math.toDegrees(ai.currentHeading);
             }
         }
+        var fh = dc.getFontHeight(Graphics.FONT_XTINY);
+        labels = [];
 
         // rings, cross and north
         dc.setPenWidth(1);
@@ -121,12 +125,18 @@ class TakView extends WatchUi.View {
         dc.drawText(cx + (r - 10) * Math.sin(na), cy - (r - 10) * Math.cos(na), Graphics.FONT_XTINY, "N",
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
+        // map content (mission KML/KMZ, data packages, drawings) under everything else
+        if (c.showMap && c.mapData != null) {
+            drawMap(dc, c, cx, cy, r, range, rot);
+        }
+
         // me
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon([[cx, cy - 6], [cx - 4, cy + 4], [cx + 4, cy + 4]]);
 
-        // contacts, farthest first so the nearest stay on top
+        // contacts, farthest first so the nearest stay on top; labels only where they do not overlap
         var list = contacts();
+        var pos = new [list.size()];
         for (var i = list.size() - 1; i >= 0; i--) {
             var k = list[i];
             if (k["d"] == null || k["b"] == null) {
@@ -145,21 +155,23 @@ class TakView extends WatchUi.View {
                 dc.fillCircle(x, y, 2);
             } else {
                 marker(dc, k["k"], x, y, 5);
-                if (i < 3) {
-                    dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-                    dc.drawText(x, y + 6, Graphics.FONT_XTINY, short(k["n"], 8), Graphics.TEXT_JUSTIFY_CENTER);
-                }
+                pos[i] = [x, y];
+            }
+        }
+        // nearest first get their names
+        for (var i = 0; i < list.size() && i < 6; i++) {
+            if (pos[i] != null) {
+                label(dc, short(list[i]["n"], 7), pos[i][0], pos[i][1] + 7, Graphics.COLOR_LT_GRAY);
             }
         }
 
         // range at the top, link state as a dot next to it
-        var fh = dc.getFontHeight(Graphics.FONT_XTINY);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, 4, Graphics.FONT_XTINY, dist(range), Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(linkColor(c), Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(cx + dc.getTextWidthInPixels(dist(range), Graphics.FONT_XTINY) / 2 + 6, 4 + fh / 2, 3);
 
-        // nearest hostile (else nearest contact) at the bottom
+        // nearest hostile (else nearest contact) at the bottom, short enough for round screens
         var near = null;
         for (var j = 0; j < list.size(); j++) {
             if ("h".equals(list[j]["k"])) {
@@ -173,15 +185,106 @@ class TakView extends WatchUi.View {
         var bottom = "";
         if (!c.error.equals("")) {
             dc.setColor(COLOR_UNKNOWN, Graphics.COLOR_TRANSPARENT);
-            bottom = short(c.error, 22);
+            bottom = short(c.error, 16);
         } else if (near != null && near["d"] != null) {
             dc.setColor(kindColor(near["k"]), Graphics.COLOR_TRANSPARENT);
-            bottom = short(near["n"], 10) + " " + dist(near["d"]) + " " + dir(near["b"]);
+            bottom = short(near["n"], 7) + " " + dist(near["d"]) + " " + dir(near["b"]);
         } else {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             bottom = c.fix == null ? "no GPS yet" : "no contacts";
         }
-        dc.drawText(cx, h - fh - 6, Graphics.FONT_XTINY, bottom, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, h - 2 * fh - 2, Graphics.FONT_XTINY, bottom, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // map features: x/y in metres from the server's reference point; moved by my own GPS since then
+    function drawMap(dc, c, cx, cy, r, range, rot) {
+        var m = c.mapData;
+        var f = m["f"];
+        var ref = m["ref"];
+        if (!(f instanceof Array) || !(ref instanceof Array) || ref.size() < 2) {
+            return;
+        }
+        var ox = 0.0;
+        var oy = 0.0;
+        if (c.fix != null) {
+            var lat0 = ref[0].toFloat();
+            ox = (c.fix[1] - ref[1].toFloat()) * 111320.0 * Math.cos(Math.toRadians(lat0));
+            oy = (c.fix[0] - lat0) * 110540.0;
+        }
+        var k = r.toFloat() / range;
+        var th = Math.toRadians(rot);
+        var cs = Math.cos(th);
+        var sn = Math.sin(th);
+        var lim = r * 1.6;
+        dc.setPenWidth(2);
+        for (var i = 0; i < f.size(); i++) {
+            var g = f[i];
+            var p = g["p"];
+            if (!(p instanceof Array) || p.size() < 2) {
+                continue;
+            }
+            var col = g["c"] == null ? 0xBBBBBB : g["c"];
+            if (col == 0) {
+                col = 0xBBBBBB; // black lines would vanish on the black screen
+            }
+            var n = p.size() / 2;
+            var px = 0.0;
+            var py = 0.0;
+            var fx = 0.0;
+            var fy = 0.0;
+            for (var j = 0; j < n; j++) {
+                var x = p[2 * j].toFloat() - ox;
+                var y = p[2 * j + 1].toFloat() - oy;
+                var sx = cx + (x * cs - y * sn) * k;
+                var sy = cy - (x * sn + y * cs) * k;
+                if (j == 0) {
+                    fx = sx;
+                    fy = sy;
+                } else if (!(far(px, py, cx, cy, lim) && far(sx, sy, cx, cy, lim))) {
+                    dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+                    dc.drawLine(px, py, sx, sy);
+                }
+                px = sx;
+                py = sy;
+            }
+            if ("a".equals(g["t"]) && n > 2 && !(far(px, py, cx, cy, lim) && far(fx, fy, cx, cy, lim))) {
+                dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+                dc.drawLine(px, py, fx, fy);
+            }
+            if ("p".equals(g["t"]) && !far(fx, fy, cx, cy, r)) {
+                if (g["k"] != null) {
+                    marker(dc, g["k"], fx, fy, 4);
+                } else {
+                    dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+                    dc.fillCircle(fx, fy, 3);
+                }
+                label(dc, short(g["n"], 7), fx, fy + 5, Graphics.COLOR_DK_GRAY);
+            }
+        }
+        dc.setPenWidth(1);
+    }
+
+    function far(x, y, cx, cy, lim) {
+        return x - cx > lim || cx - x > lim || y - cy > lim || cy - y > lim;
+    }
+
+    // a small name under a marker, left out where it would cover another label
+    function label(dc, text, x, y, color) {
+        if (text.equals("")) {
+            return;
+        }
+        var tw = dc.getTextWidthInPixels(text, Graphics.FONT_XTINY);
+        var th = dc.getFontHeight(Graphics.FONT_XTINY);
+        var x0 = x - tw / 2;
+        for (var i = 0; i < labels.size(); i++) {
+            var b = labels[i];
+            if (x0 < b[0] + b[2] && x0 + tw > b[0] && y < b[1] + b[3] && y + th > b[1]) {
+                return;
+            }
+        }
+        labels.add([x0, y, tw, th]);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, Graphics.FONT_XTINY, text, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     function list(dc, c) {
@@ -239,19 +342,46 @@ class TakView extends WatchUi.View {
         dc.drawText(w / 2, foot, font, foot1, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
-    // friend circle, hostile diamond, neutral square, unknown ring (shapes also work on b/w screens)
+    // frames as in MIL-STD-2525 / APP-6: friend rectangle, hostile diamond, neutral square, unknown quatrefoil,
+    // in the standard fill colours with a dark frame (shapes also tell them apart on black-and-white screens)
     function marker(dc, kind, x, y, s) {
-        dc.setColor(kindColor(kind), Graphics.COLOR_TRANSPARENT);
-        if ("h".equals(kind)) {
-            dc.fillPolygon([[x, y - s - 1], [x + s + 1, y], [x, y + s + 1], [x - s - 1, y]]);
+        var col = kindColor(kind);
+        if ("f".equals(kind)) {
+            var fw = (s * 3) / 2;
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(x - fw, y - s, 2 * fw + 1, 2 * s + 1);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.drawRectangle(x - fw, y - s, 2 * fw + 1, 2 * s + 1);
+        } else if ("h".equals(kind)) {
+            var d = s + 2;
+            var pts = [[x, y - d], [x + d, y], [x, y + d], [x - d, y]];
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon(pts);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(x, y - d, x + d, y);
+            dc.drawLine(x + d, y, x, y + d);
+            dc.drawLine(x, y + d, x - d, y);
+            dc.drawLine(x - d, y, x, y - d);
         } else if ("n".equals(kind)) {
-            dc.fillRectangle(x - s, y - s, 2 * s, 2 * s);
-        } else if ("f".equals(kind)) {
-            dc.fillCircle(x, y, s);
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(x - s, y - s, 2 * s + 1, 2 * s + 1);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.drawRectangle(x - s, y - s, 2 * s + 1, 2 * s + 1);
         } else {
-            dc.setPenWidth(2);
-            dc.drawCircle(x, y, s);
-            dc.setPenWidth(1);
+            // quatrefoil: four overlapping circles
+            var q = (s * 3) / 5;
+            var o = s - q + 1;
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(x, y - o, q + 1);
+            dc.fillCircle(x, y + o, q + 1);
+            dc.fillCircle(x - o, y, q + 1);
+            dc.fillCircle(x + o, y, q + 1);
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(x, y - o, q);
+            dc.fillCircle(x, y + o, q);
+            dc.fillCircle(x - o, y, q);
+            dc.fillCircle(x + o, y, q);
+            dc.fillCircle(x, y, q);
         }
     }
 
