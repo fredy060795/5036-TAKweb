@@ -44,7 +44,7 @@ function openMenu(view) {
     menu.addItem(new WatchUi.MenuItem("Status", c.status.equals("") ? "-" : c.status, :status, {}));
     menu.addItem(new WatchUi.ToggleMenuItem("Send position", null, :send, c.sendPos, {}));
     menu.addItem(new WatchUi.MenuItem("Interval", c.interval.toString() + " s", :interval, {}));
-    menu.addItem(new WatchUi.ToggleMenuItem("Map", "missions, packages", :map, c.showMap, {}));
+    menu.addItem(new WatchUi.ToggleMenuItem("Map", "base map, KMZ, missions", :map, c.showMap, {}));
     menu.addItem(new WatchUi.ToggleMenuItem("Heading up", null, :headup, view.headUp, {}));
     WatchUi.pushView(menu, new TakMenuDelegate(view), WatchUi.SLIDE_UP);
 }

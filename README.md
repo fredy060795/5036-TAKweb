@@ -468,11 +468,15 @@ and in the **data packages for all devices** (Admin → Data packages: install o
 drawings, routes and circles that come over the TAK connection. Every user with a watch link stays connected to the TAK
 server (like a device that is always on), and markers and drawings are kept over restarts – the watch also shows markers
 set while it was off (markers until their stale time, devices 30 minutes after their last report). Admin → Users → ⌚
-Watch link shows the watch's TAK connection, its markers, map layers and loading errors. Map images
-(GroundOverlay) are left out. Mission changes arrive at once, everything else is loaded again every 15 minutes. Admin →
+Watch link shows the watch's TAK connection, its markers, map layers (with their map images), the last map picture
+and loading errors. Mission changes arrive at once, everything else is loaded again every 15 minutes. Admin →
 OpenTAKServer → Missions: "⌚ Maps on watches" switches the three sources, the "⌚ Watch" column single missions.
 `GET /api/watch/map` (lat/lon, for the browser map), `?lite=1&max=400&r=15000` (integer metres around `ref`, simplified to
-the vertex budget, for Garmin). Markers use the MIL-STD-2525 / APP-6 frames and colours (friend rectangle, hostile
+the vertex budget, for Garmin). `&points=1`: only the points (the Garmin draws lines and areas from the picture).
+**Map picture** for the Garmin: `GET /api/watch/mapimage?w=TOKEN&sz=240&mpp=4.2[&lat=&lon=]` – PNG, north up, centred on
+lat/lon (else the own position known to TAKweb; none: 409): base map from TAKweb's tile cache (choice and brightness in
+"⌚ Maps on watches", default OpenTopoMap at 60 %), the map images (GroundOverlay, tile pyramids: the fitting level) of
+the sources above, lines and areas. JPEG and map images over 2048 px need ffmpeg (as for the map image import). Markers use the MIL-STD-2525 / APP-6 frames and colours (friend rectangle, hostile
 diamond, neutral square, unknown quatrefoil).
 
 ## Clear map on all devices (after a mission)

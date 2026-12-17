@@ -6,9 +6,13 @@ Native Garmin watch app on the TAKweb watch API – the same as `/eud/watch` in 
   hostile red diamond, neutral green square, unknown yellow quatrefoil; rings at half and full range, north mark;
   contacts outside the range sit as a dot on the edge; names only where they do not overlap. Bottom line: the nearest
   hostile (else the nearest contact) with distance and direction. Optional "heading up".
-- **Map in the radar**: lines, areas and points of the KML/KMZ in the user's missions, in pushed data packages and in the
-  device profile, plus TAK drawings and routes (the admin chooses the sources and missions). Loaded every minute,
-  moves with the own GPS in between; menu → Map switches it off.
+- **Map in the radar**: TAKweb sends a map picture in screen size (PNG): base map (OpenTopoMap by default, Admin →
+  OpenTAKServer → Missions → "⌚ Maps on watches": base map and brightness), the map images (GroundOverlay, also tile
+  pyramids) and lines/areas of the KML/KMZ in the user's missions, pushed data packages and data packages for all
+  devices, plus TAK drawings. Points come as data and get their symbol and name on the watch. A new picture comes on
+  zoom, after moving a quarter of the range and every 2 minutes; in between it moves with the own GPS. With the picture
+  the radar is north up. Bottom line: "map ok", "map ..", "map: no pos" (no own position yet) or "map err <code>"; on
+  "out of memory" the watch asks for a smaller picture. Menu → Map switches it off.
 - **List**: nearest first, name, distance, direction; header with callsign and status.
 - **Menu**: status (OK / Moving / Halt / Contact / Help, from the server), send own position on/off, interval
   10/30/60 s, map on/off, heading up.

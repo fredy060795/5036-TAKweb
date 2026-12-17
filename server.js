@@ -25,7 +25,7 @@ const { Auth } = require('./lib/auth');
 const { StreamHub, normRotate, normFit, normFramesize } = require('./lib/streams');
 const { sendMail, configured: smtpConfigured } = require('./lib/mailer');
 const tak = require('./lib/tak');
-const { TileCache } = require('./lib/tiles');
+const { TileCache, SOURCES: TILE_SOURCES } = require('./lib/tiles');
 const { TakUsers, TEAM_COLORS, ROLES, maskEmail, makePassword, ANON } = require('./lib/takusers');
 const { TakVideo } = require('./lib/takvideo');
 const { atakPackage, zip } = require('./lib/datapackage');
@@ -824,7 +824,16 @@ async function handleWatchApi(req, res, route) {
   }
   // map content around the watch (KML/KMZ of missions, pushed data packages, drawings): ?lite=1&max=400&r=15000
   if (route === 'map' && req.method === 'GET') {
-    return json(res, 200, await watchHub.map(u, { lite: q.get('lite') === '1', max: Number(q.get('max')) || 400, radius: Number(q.get('r')) || 15000 }));
+    return json(res, 200, await watchHub.map(u, { lite: q.get('lite') === '1', max: Number(q.get('max')) || 400, radius: Number(q.get('r')) || 15000, points: q.get('points') === '1' }));
+  }
+  // the map picture (PNG) around the watch: ?w=TOKEN&sz=240&mpp=4.2[&lat=&lon=] (Garmin makeImageRequest: token in the URL)
+  if (route === 'mapimage' && req.method === 'GET') {
+    const num = k => (q.get(k) == null || q.get(k) === '' ? NaN : Number(q.get(k)));
+    try {
+      const r = await watchHub.mapImage(u, { size: num('sz') || 240, mpp: num('mpp') || 5, lat: num('lat'), lon: num('lon') });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': r.png.length, 'Cache-Control': 'no-store', 'X-Map-Center': `${r.lat.toFixed(6)},${r.lon.toFixed(6)}` });
+      return res.end(r.png);
+    } catch (e) { return json(res, e.status || 500, { error: e.message }); }
   }
   return json(res, 404, { error: 'Not found' });
 }
@@ -1052,6 +1061,7 @@ const watchHub = new WatchHub({
   serverPackages: async () => (await takUsers.ots().dataPackages())
     .filter(d => d.hash && (d.install_on_enrollment || d.install_on_connection)).map(d => ({ hash: d.hash, name: d.filename || d.name || 'package.zip' })),
   packageData: hash => packageBytes(takUsers.ots(), hash),
+  tiles, tileSources: TILE_SOURCES, ffmpeg: config.ffmpeg, // base map of the watches' map picture
 });
 const watchLink = (req, u) => publicBase(req) + '/eud/watch/#w=' + watchHub.token(u);
 

@@ -239,6 +239,7 @@
     if (!r) return;
     const wm = r.watchMaps || {};
     for (const x of $('omWatch').querySelectorAll('input[data-k]')) x.checked = wm[x.dataset.k] !== false;
+    for (const x of $('omWatch').querySelectorAll('select[data-p]')) if (wm[x.dataset.p] != null) x.value = String(wm[x.dataset.p]);
     const tb = $('omTable').querySelector('tbody');
     tb.replaceChildren();
     if (!r.missions.length) empty(tb, 7, 'No missions.');
@@ -283,6 +284,8 @@
   });
   $('omReload').addEventListener('click', loadMissions);
   $('omWatch').addEventListener('change', e => {
+    const p = e.target.dataset.p;
+    if (p) return guard($('omMsg'), () => oapi('watchmaps', { method: 'PUT', body: { [p]: e.target.value } }), 'Saved – the watches get the new map picture within a minute.');
     const k = e.target.dataset.k;
     if (k) guard($('omMsg'), () => oapi('watchmaps', { method: 'PUT', body: { [k]: e.target.checked } }), 'Saved – the watches load their maps again.');
   });
