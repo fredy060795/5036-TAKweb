@@ -44,6 +44,7 @@ function openMenu(view) {
     menu.addItem(new WatchUi.MenuItem("Status", c.status.equals("") ? "-" : c.status, :status, {}));
     menu.addItem(new WatchUi.ToggleMenuItem("Send position", null, :send, c.sendPos, {}));
     menu.addItem(new WatchUi.MenuItem("Interval", c.interval.toString() + " s", :interval, {}));
+    menu.addItem(new WatchUi.ToggleMenuItem("Map", "missions, packages", :map, c.showMap, {}));
     menu.addItem(new WatchUi.ToggleMenuItem("Heading up", null, :headup, view.headUp, {}));
     WatchUi.pushView(menu, new TakMenuDelegate(view), WatchUi.SLIDE_UP);
 }
@@ -62,6 +63,8 @@ class TakMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (id == :send) {
             c.sendPos = item.isEnabled();
             Application.Properties.setValue("sendPos", c.sendPos);
+        } else if (id == :map) {
+            c.setShowMap(item.isEnabled());
         } else if (id == :headup) {
             view.headUp = item.isEnabled();
         } else if (id == :interval) {

@@ -237,9 +237,11 @@
       if (keep) $('omCreator').value = keep;
     }
     if (!r) return;
+    const wm = r.watchMaps || {};
+    for (const x of $('omWatch').querySelectorAll('input[data-k]')) x.checked = wm[x.dataset.k] !== false;
     const tb = $('omTable').querySelector('tbody');
     tb.replaceChildren();
-    if (!r.missions.length) empty(tb, 6, 'No missions.');
+    if (!r.missions.length) empty(tb, 7, 'No missions.');
     for (const m of r.missions) {
       // OTS: users with groups only see missions of their IN groups – without a group the mission is invisible to them
       const grp = m.groups && m.groups.length
@@ -248,6 +250,8 @@
       tb.append(el('tr', {}, td('Mission', el('b', { text: m.name + (m.password ? ' 🔒' : '') })), td('Description', el('span', { class: 'small', text: m.description })),
         td('Groups', grp),
         td('Content', el('span', { class: 'small', text: `${m.items} points · ${m.files} files` })), td('Created', el('span', { class: 'small', text: fmt(m.created) })),
+        td('⌚ Watch', m.password ? el('span', { class: 'small mut', text: '🔒 no' }) : el('label', { class: 'check small', title: 'Lines, areas and points of this mission on the smartwatches of its users' },
+          el('input', { type: 'checkbox', ...(m.watch !== false ? { checked: '' } : {}), onchange: e => guard($('omMsg'), () => oapi('missions/' + enc(m.name) + '/watch', { method: 'PUT', body: { on: e.target.checked } }), e.target.checked ? 'Shown on watches.' : 'Not on watches.') }), ' map')),
         td('', el('div', { class: 'row' }, btn(m.groups && m.groups.length ? 'Groups' : 'Share with all', m.groups && m.groups.length ? '' : 'pri', () => missionGroups(m)), btn('Delete', 'danger', async () => {
           if (!confirm(`Delete mission "${m.name}" with all its content?`)) return;
           await guard($('omMsg'), () => oapi('missions/' + enc(m.name), { method: 'DELETE' }), 'Deleted.');
@@ -278,6 +282,10 @@
     if (ok) { f.reset(); loadMissions(); }
   });
   $('omReload').addEventListener('click', loadMissions);
+  $('omWatch').addEventListener('change', e => {
+    const k = e.target.dataset.k;
+    if (k) guard($('omMsg'), () => oapi('watchmaps', { method: 'PUT', body: { [k]: e.target.checked } }), 'Saved – the watches load their maps again.');
+  });
 
   // ---------------- Video feeds (MediaMTX) ----------------
   async function loadFeeds() {

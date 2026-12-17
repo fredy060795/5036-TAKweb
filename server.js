@@ -577,7 +577,12 @@ async function handleOtsAdmin(req, res, route) {
     return json(res, 200, { missions: list.map(m => ({ name: m.name, description: m.description || '', creator: m.creator_uid || m.creatorUid || '',
       created: m.create_time || m.createTime || '', password: !!(m.password_protected || m.passwordProtected),
       groups: (m.groups || []).map(g => (typeof g === 'string' ? g : g && g.name)).filter(Boolean),
-      items: (m.uids || []).length, files: (m.contents || []).length })) });
+      items: (m.uids || []).length, files: (m.contents || []).length, watch: !watchHub.mapsConfig().off[m.name] })), watchMaps: watchHub.mapsConfig() });
+  }
+  // map content for the smartwatches (Garmin, /eud/watch): sources and single missions on/off
+  if (route === 'watchmaps' && method === 'PUT') return json(res, 200, { watchMaps: watchHub.setMapsConfig(body) });
+  if (seg[0] === 'missions' && seg[1] && seg[2] === 'watch' && method === 'PUT') {
+    return json(res, 200, { watchMaps: watchHub.setMapsConfig({ mission: { name: seg[1], on: !!body.on } }) });
   }
   if (route === 'missions' && method === 'POST') {
     const name = String(body.name || '').trim();
@@ -741,6 +746,10 @@ async function handleWatchApi(req, res, route) {
   }
   if (route === 'pos' && req.method === 'POST') {
     try { return json(res, 200, await watchHub.position(u, await readJson(req, 4096))); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
+  // map content around the watch (KML/KMZ of missions, pushed data packages, drawings): ?lite=1&max=400&r=15000
+  if (route === 'map' && req.method === 'GET') {
+    return json(res, 200, await watchHub.map(u, { lite: q.get('lite') === '1', max: Number(q.get('max')) || 400, radius: Number(q.get('r')) || 15000 }));
   }
   return json(res, 404, { error: 'Not found' });
 }

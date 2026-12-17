@@ -9,7 +9,7 @@
 <title>TAKweb Watch</title>
 <link rel="icon" href="/eud/icon-192.png">
 <style>
-  :root { --bg: #000; --fg: #e8eef3; --mut: #8a97a3; --line: #23303b; --f: #39a0ff; --h: #ff3b30; --n: #34c759; --u: #ffcc00; --ok: #34c759; }
+  :root { --bg: #000; --fg: #e8eef3; --mut: #8a97a3; --line: #23303b; --f: #80e0ff; --h: #ff8080; --n: #aaffaa; --u: #ffff80; --ok: #34c759; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.25 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
   button { font: inherit; color: inherit; background: #15202a; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
@@ -33,9 +33,7 @@
   .near b { font-size: 17px; }
   ul.list { list-style: none; margin: 0; padding: 0 4px; }
   ul.list li { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
-  .k { width: 12px; height: 12px; border-radius: 3px; flex: none; }
-  .k.friend { background: var(--f); border-radius: 50%; } .k.hostile { background: var(--h); transform: rotate(45deg); }
-  .k.neutral { background: var(--n); } .k.unknown { background: var(--u); }
+  .k { flex: none; display: inline-flex; width: 18px; justify-content: center; }
   .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ds { font-variant-numeric: tabular-nums; font-weight: 600; }
   .ar { display: inline-block; width: 18px; text-align: center; color: var(--mut); }
@@ -83,7 +81,24 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('w')) { store.set('watch.token', hash.get('w')); history.replaceState(null, '', location.pathname); }
 const TOKEN = store.get('watch.token') || '';
-const COLORS = { friend: '#39a0ff', hostile: '#ff3b30', neutral: '#34c759', unknown: '#ffcc00' };
+// MIL-STD-2525 / APP-6 fill colours and frames: friend rectangle, hostile diamond, neutral square, unknown quatrefoil
+const COLORS = { friend: '#80e0ff', hostile: '#ff8080', neutral: '#aaffaa', unknown: '#ffff80' };
+function framePath(g, kind, x, y, s) {
+  g.beginPath();
+  if (kind === 'friend') g.rect(x - s * 1.5, y - s, s * 3, s * 2);
+  else if (kind === 'hostile') { const d = s * 1.4; g.moveTo(x, y - d); g.lineTo(x + d, y); g.lineTo(x, y + d); g.lineTo(x - d, y); g.closePath(); }
+  else if (kind === 'neutral') g.rect(x - s, y - s, s * 2, s * 2);
+  else { const q = s * 0.6, o = s * 0.5; for (const [dx, dy] of [[0, -o], [o, 0], [0, o], [-o, 0]]) { g.moveTo(x + dx + q, y + dy); g.arc(x + dx, y + dy, q, 0, 2 * Math.PI); } }
+}
+function frameSvg(kind, s = 8) {
+  const w = s * 4, c = w / 2, col = COLORS[kind] || COLORS.unknown;
+  const shape = kind === 'friend' ? `<rect x="${c - s * 1.5}" y="${c - s}" width="${s * 3}" height="${s * 2}"/>`
+    : kind === 'hostile' ? `<polygon points="${c},${c - s * 1.4} ${c + s * 1.4},${c} ${c},${c + s * 1.4} ${c - s * 1.4},${c}"/>`
+    : kind === 'neutral' ? `<rect x="${c - s}" y="${c - s}" width="${s * 2}" height="${s * 2}"/>`
+    : [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => `<circle cx="${c + dx * s * 0.5}" cy="${c + dy * s * 0.5}" r="${s * 0.6}"/>`).join('');
+  // stroke under the fill: only the outline stays (the quatrefoil has no lines inside)
+  return `<svg width="${w}" height="${w}" viewBox="0 0 ${w} ${w}"><g fill="#000" stroke="#000" stroke-width="3">${shape}</g><g fill="${col}">${shape}</g></svg>`;
+}
 let S = null, view = 'radar', range = Number(store.get('watch.range')) || 1000, filter = '', heading = null;
 
 const fmtD = m => m == null ? '–' : m < 1000 ? Math.round(m) + ' m' : m < 10000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 1000) + ' km';
@@ -145,15 +160,24 @@ function drawRadar() {
   g.fillStyle = '#ff3b30'; g.fillText('N', cx + Math.sin(-rot) * (rad + 8), cy - Math.cos(-rot) * (rad + 8) + 4);
   g.fillStyle = '#e8eef3'; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 6); g.lineTo(cx - 5, cy + 6); g.closePath(); g.fill();
   if (!S.me) { $('near').innerHTML = '<span class="mut">No own position yet</span>'; return; }
+  const pos = [];
   for (const k of S.contacts) {
     if (k.dist == null || k.stale) continue;
     const d = Math.min(k.dist / range, 1.04) * rad, a = (k.brg - (heading || 0)) * Math.PI / 180;
     const x = cx + Math.sin(a) * d, y = cy - Math.cos(a) * d;
-    g.fillStyle = COLORS[k.kind] || COLORS.unknown;
-    g.beginPath();
-    if (k.kind === 'hostile') { g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); } else g.arc(x, y, 5, 0, 2 * Math.PI);
-    g.fill();
-    if (k.dist <= range && (k.kind === 'hostile' || k.dist < range / 2)) { g.fillStyle = '#e8eef3'; g.font = '10px system-ui'; g.fillText(k.name.slice(0, 12), x, y + 16); }
+    g.fillStyle = COLORS[k.kind] || COLORS.unknown; g.strokeStyle = '#000'; g.lineWidth = 2;
+    framePath(g, k.kind, x, y, 5);
+    g.stroke(); g.fill();
+    if (k.dist <= range) pos.push([k, x, y]);
+  }
+  // names nearest first, left out where they would cover another one
+  const boxes = [];
+  g.font = '10px system-ui'; g.fillStyle = '#e8eef3';
+  for (const [k, x, y] of pos.slice(0, 6)) {
+    const t = k.name.slice(0, 10), tw = g.measureText(t).width, b = [x - tw / 2, y + 7, tw, 11];
+    if (boxes.some(o => b[0] < o[0] + o[2] && b[0] + b[2] > o[0] && b[1] < o[1] + o[3] && b[1] + b[3] > o[1])) continue;
+    boxes.push(b);
+    g.fillText(t, x, y + 16);
   }
   const h = S.contacts.find(k => k.kind === 'hostile' && k.dist != null && !k.stale);
   const f = S.contacts.find(k => k.kind === 'friend' && k.dist != null && !k.stale);
@@ -164,7 +188,7 @@ function drawList() {
   const list = S.contacts.filter(k => !filter || k.kind === filter);
   $('list').replaceChildren(...list.slice(0, 80).map(k => {
     const li = document.createElement('li');
-    li.innerHTML = `<span class="k ${k.kind}"></span><span class="nm"></span><span class="ar">${arrow(k.brg)}</span><span class="ds">${fmtD(k.dist)}</span>`;
+    li.innerHTML = `<span class="k">${frameSvg(k.kind, 4)}</span><span class="nm"></span><span class="ar">${arrow(k.brg)}</span><span class="ds">${fmtD(k.dist)}</span>`;
     li.querySelector('.nm').textContent = k.name + (k.stale ? ' (old)' : '');
     li.addEventListener('click', () => { show('map'); if (map) map.setView([k.lat, k.lon], 16); });
     return li;
@@ -182,6 +206,7 @@ function openMap() {
   js.onload = () => {
     map = L.map('map', { zoomControl: true, attributionControl: false }).setView(S && S.me ? [S.me.lat, S.me.lon] : [48, 11], S && S.me ? 15 : 5);
     L.tileLayer('/eud/tiles/osm/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    shapes = L.layerGroup().addTo(map);
     layer = L.layerGroup().addTo(map);
     drawMap();
     // first view: me and the contacts within 2 km
@@ -192,14 +217,34 @@ function openMap() {
   };
   document.head.append(js);
 }
+// map content of the missions / data packages / drawings (GET /api/watch/map), loaded every minute while the map is open
+let shapes = null, shapesAt = 0, shapesVer = -1;
+async function loadShapes() {
+  if (!map || Date.now() - shapesAt < 60000) return;
+  shapesAt = Date.now();
+  let r;
+  try { r = await api('map'); } catch (e) { return; }
+  if (r.v === shapesVer) return;
+  shapesVer = r.v;
+  shapes.clearLayers();
+  const hex = c => (c == null ? '#bbbbbb' : '#' + Number(c).toString(16).padStart(6, '0'));
+  for (const f of r.features || []) {
+    let l;
+    if (f.t === 'p') l = f.k ? L.marker(f.pts[0], { icon: L.divIcon({ className: '', html: frameSvg({ f: 'friend', h: 'hostile', n: 'neutral' }[f.k] || 'unknown', 6), iconSize: [24, 24], iconAnchor: [12, 12] }) })
+      : L.circleMarker(f.pts[0], { radius: 4, color: '#000', weight: 1, fillColor: hex(f.c), fillOpacity: 1 });
+    else if (f.t === 'a') l = L.polygon(f.pts, { color: hex(f.c), weight: 2, fillOpacity: 0.08 });
+    else l = L.polyline(f.pts, { color: hex(f.c), weight: 3 });
+    if (f.n) l.bindTooltip(f.n);
+    shapes.addLayer(l);
+  }
+}
 function drawMap() {
   if (!map || !S) return;
+  loadShapes();
   layer.clearLayers();
   for (const k of S.contacts) {
     const col = COLORS[k.kind] || COLORS.unknown;
-    const m = k.kind === 'hostile'
-      ? L.marker([k.lat, k.lon], { icon: L.divIcon({ className: '', html: `<div style="width:14px;height:14px;background:${col};transform:rotate(45deg);border:2px solid #000"></div>`, iconSize: [14, 14] }) })
-      : L.circleMarker([k.lat, k.lon], { radius: 6, color: '#000', weight: 2, fillColor: col, fillOpacity: k.stale ? 0.4 : 1 });
+    const m = L.marker([k.lat, k.lon], { opacity: k.stale ? 0.5 : 1, icon: L.divIcon({ className: '', html: frameSvg(k.kind), iconSize: [32, 32], iconAnchor: [16, 16] }) });
     m.bindTooltip(`${k.name} ${fmtD(k.dist)}`);
     layer.addLayer(m);
   }

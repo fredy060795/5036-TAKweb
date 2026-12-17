@@ -377,7 +377,13 @@
         <div class="row" style="margin-top:10px"><button class="pri" type="submit">Create mission</button></div>
       </form>
       <p class="msg" id="omMsg"></p>
-      <div class="table-wrap"><table class="streams" id="omTable"><thead><tr><th>Mission</th><th>Description</th><th>Groups</th><th>Content</th><th>Created</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="row" id="omWatch" title="Map content (lines, areas, points of KML/KMZ and drawings) for the smartwatches (Garmin app, /eud/watch). Each watch gets what its user may see.">
+        <span class="small"><b>⌚ Maps on watches:</b></span>
+        <label class="check small"><input type="checkbox" data-k="missions"> missions of the user (by group)</label>
+        <label class="check small"><input type="checkbox" data-k="pushed"> data packages pushed to the user</label>
+        <label class="check small"><input type="checkbox" data-k="profile"> device profile packages</label>
+      </div>
+      <div class="table-wrap"><table class="streams" id="omTable"><thead><tr><th>Mission</th><th>Description</th><th>Groups</th><th>Content</th><th>Created</th><th>⌚ Watch</th><th></th></tr></thead><tbody></tbody></table></div>
     </section>
     <section class="card" data-view="video">
       <div class="row between"><h2>All feeds in the TAK server <span class="mut small">(OpenTAKServer/MediaMTX)</span></h2><button id="ofReload" type="button">⟳</button></div>

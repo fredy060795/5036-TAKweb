@@ -2,12 +2,16 @@
 
 Native Garmin watch app on the TAKweb watch API – the same as `/eud/watch` in the browser:
 
-- **Radar**: me in the middle, friends (blue circle), hostiles (red diamond), neutral (green square), unknown (yellow
-  ring), rings at half and full range, north mark; contacts outside the range sit as a dot on the edge. Bottom line:
-  the nearest hostile (else the nearest contact) with distance and direction. Optional "heading up".
+- **Radar**: me in the middle, contacts with the MIL-STD-2525 / APP-6 frames and colours – friend blue rectangle,
+  hostile red diamond, neutral green square, unknown yellow quatrefoil; rings at half and full range, north mark;
+  contacts outside the range sit as a dot on the edge; names only where they do not overlap. Bottom line: the nearest
+  hostile (else the nearest contact) with distance and direction. Optional "heading up".
+- **Map in the radar**: lines, areas and points of the KML/KMZ in the user's missions, in pushed data packages and in the
+  device profile, plus TAK drawings and routes (the admin chooses the sources and missions). Loaded every minute,
+  moves with the own GPS in between; menu → Map switches it off.
 - **List**: nearest first, name, distance, direction; header with callsign and status.
 - **Menu**: status (OK / Moving / Halt / Contact / Help, from the server), send own position on/off, interval
-  10/30/60 s, heading up.
+  10/30/60 s, map on/off, heading up.
 - **Own GPS position** to the server every interval (with the status) – arrives in TAK as the user (`WATCH-<username>`).
 
 | Button / touch | Radar | List |

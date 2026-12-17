@@ -1,0 +1,108 @@
+// Map content for smartwatches (lib/watchmap.js, WatchHub.map): KML/CoT -> features -> metres around the watch.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const wm = require('../lib/watchmap');
+const { WatchHub } = require('../lib/watch');
+
+const KML = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Style id="red"><LineStyle><color>ff0000ff</color></LineStyle></Style>
+<StyleMap id="m"><Pair><key>normal</key><styleUrl>#red</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#x</styleUrl></Pair></StyleMap>
+<Placemark><name><![CDATA[Phase line &amp; A]]></name><styleUrl>#m</styleUrl><LineString><coordinates>11,47,0 11.01,47,0 11.02,47.001,0</coordinates></LineString></Placemark>
+<Placemark><name>Sector 1</name><Style><LineStyle><color>ff00ff00</color></LineStyle></Style><MultiGeometry>
+<Polygon><outerBoundaryIs><LinearRing><coordinates>11,47 11.001,47 11.001,47.001 11,47</coordinates></LinearRing></outerBoundaryIs></Polygon>
+<Point><coordinates>11.0005,47.0005</coordinates></Point></MultiGeometry></Placemark>
+<Placemark><name>Far away</name><Point><coordinates>12,48</coordinates></Point></Placemark>
+<GroundOverlay><name>scan</name><Icon><href>map.jpg</href></Icon></GroundOverlay>
+</Document></kml>`;
+
+const iso = t => new Date(t).toISOString();
+const cot = (uid, type, inner, lat = 47, lon = 11) => `<event version="2.0" uid="${uid}" type="${type}" how="h-e" time="${iso(Date.now())}" start="${iso(Date.now())}" stale="${iso(Date.now() + 864e5)}">`
+  + `<point lat="${lat}" lon="${lon}" hae="0" ce="9" le="9"/><detail>${inner}</detail></event>`;
+
+test('watchmap: KML lines, areas, points with colours; images left out', () => {
+  const f = wm.kmlFeatures(KML);
+  assert.equal(f.length, 4);
+  assert.deepEqual(f[0], { n: 'Phase line & A', t: 'l', c: 0xFF0000, pts: [[47, 11], [47, 11.01], [47.001, 11.02]] });
+  assert.equal(f[1].t, 'p');
+  assert.equal(f[2].t, 'a');
+  assert.equal(f[2].c, 0x00FF00);
+  assert.equal(wm.kmlColor('7f00ffff'), 0xFFFF00);
+});
+
+test('watchmap: TAK drawings, routes, circles and objects', () => {
+  const line = wm.cotFeature(cot('d1', 'u-d-f', '<link point="47,11"/><link point="47.01,11.01"/><strokeColor value="-65536"/><contact callsign="Route"/>'));
+  assert.deepEqual(line, { n: 'Route', t: 'l', c: 0xFF0000, pts: [[47, 11], [47.01, 11.01]] });
+  assert.equal(wm.cotFeature(cot('r', 'u-d-r', '<link point="47,11"/><link point="47,11.1"/><link point="47.1,11.1"/><link point="47.1,11"/>')).t, 'a');
+  const circle = wm.cotFeature(cot('c', 'u-d-c-c', '<shape><ellipse major="100" minor="100" angle="0"/></shape>'));
+  assert.equal(circle.t, 'a');
+  assert.equal(circle.pts.length, 25);
+  assert.deepEqual(wm.cotFeature(cot('h', 'a-h-G', '<contact callsign="Enemy"/>')).k, 'h');
+  assert.equal(wm.cotFeature(cot('p', 't-x-c-t', '')), null);
+});
+
+test('watchmap: metres around the watch, nearest first, within the radius and the vertex budget', () => {
+  const feats = wm.kmlFeatures(KML);
+  const m = wm.forWatch(feats, { lat: 47, lon: 11 }, { radius: 5000, max: 400 });
+  assert.deepEqual(m.ref, [47, 11]);
+  assert.equal(m.f.length, 3); // "Far away" is out
+  const line = m.f.find(x => x.t === 'l');
+  assert.equal(line.c, 0xFF0000);
+  assert.deepEqual(line.p.slice(0, 4), [0, 0, 759, 0]);
+  // a long wiggly line is simplified to fit
+  const pts = [];
+  for (let i = 0; i < 2000; i++) pts.push([47 + (i % 2) * 0.00001, 11 + i * 0.00001]);
+  const s = wm.forWatch([{ n: 'w', t: 'l', pts }], { lat: 47, lon: 11 }, { max: 50 });
+  assert.ok(s.f[0].p.length / 2 <= 50);
+  assert.ok(s.f[0].p.length >= 4);
+  // an area around me without a vertex nearby counts too
+  const big = wm.forWatch([{ n: 'b', t: 'a', pts: [[46, 10], [46, 12], [48, 12], [48, 10], [46, 10]] }], { lat: 47, lon: 11 }, { radius: 1000 });
+  assert.equal(big.f.length, 1);
+  assert.deepEqual(wm.forWatch(feats, null), { ref: null, f: [] });
+});
+
+test('watch: map of missions, pushed packages and live drawings; admin switches a mission off', async () => {
+  const links = [];
+  const calls = [];
+  const tak = {
+    async enroll() { return { certPem: 'C', keyPem: 'K', caPems: [] }; },
+    TakLink: class { constructor(o) { Object.assign(this, o); links.push(this); } start() { this.onStatus('connected', ''); } send() {} stop() {} },
+    async marti(conn, action, args) {
+      calls.push(action + (args && args.name ? ':' + args.name : ''));
+      assert.equal(conn.certPem, 'C');
+      if (action === 'missions') return { missions: [{ name: 'Op A' }, { name: 'Secret', password: true }, { name: 'Op B' }] };
+      if (action === 'mission') return { overlays: [{ kml: KML, extra: {} }], cot: [cot('m1', 'u-d-f', '<link point="47,11"/><link point="47,11.001"/>')] };
+      if (action === 'package') return { overlays: [{ kml: KML.replace('Phase line', 'Pushed line'), extra: {} }], cot: [] };
+      if (action === 'profile') return { empty: true };
+      throw new Error('unknown ' + action);
+    },
+  };
+  const u = { username: 'alpha1', password: 'pw', callsign: 'ALPHA 1', status: 'active' };
+  const data = {};
+  const hub = new WatchHub({ tak, users: { list: () => [u], save() {}, team: () => ({ name: 'Cyan' }) }, local: () => ({ host: 'tak.test', port: 8089, apiPort: 8443, enrollPort: 8446 }), data: () => data, save() {} });
+  clearInterval(hub.timer);
+  await hub.position(u, { lat: 47, lon: 11 });
+  const s = hub.sessions.get('alpha1');
+  await s.mapsLoading;
+  assert.deepEqual(calls, ['missions', 'mission:Op A', 'mission:Op B', 'profile']);
+  let m = await hub.map(u, { lite: true });
+  assert.equal(m.f.filter(f => f.n.startsWith('Phase line')).length, 2); // two missions
+  // a pushed package and a live drawing
+  links[0].onCot(cot('push', 'b-f-t-r', `<fileshare filename="plan.zip" senderUrl="https://x/Marti/sync/content?hash=${'ab'.repeat(32)}" sha256="${'ab'.repeat(32)}" name="Plan"/>`));
+  links[0].onCot(cot('live1', 'u-d-r', '<link point="47,11"/><link point="47,11.002"/><link point="47.002,11.002"/><link point="47.002,11"/><contact callsign="Box"/>'));
+  await new Promise(r => setImmediate(r));
+  assert.equal(data.pushed.alpha1[0].name, 'plan.zip');
+  m = await hub.map(u, { lite: true });
+  assert.ok(m.f.some(f => f.n.startsWith('Pushed line')));
+  assert.ok(m.f.some(f => f.n === 'Box' && f.t === 'a'));
+  links[0].onCot(cot('del', 't-x-d-d', '<link uid="live1"/>'));
+  assert.ok(!(await hub.map(u, { lite: true })).f.some(f => f.n === 'Box'));
+  // admin: "Op B" not on watches
+  calls.length = 0;
+  hub.setMapsConfig({ mission: { name: 'Op B', on: false } });
+  await s.mapsLoading;
+  assert.ok(!calls.includes('mission:Op B'));
+  assert.equal([...s.layers.keys()].filter(k => k.startsWith('mission:')).join(), 'mission:Op A');
+  const full = await hub.map(u);
+  assert.ok(full.layers.some(l => l.name === 'Op A'));
+  assert.equal(full.features[0].pts[0].length, 2);
+});
