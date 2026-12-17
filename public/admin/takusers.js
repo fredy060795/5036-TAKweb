@@ -53,6 +53,18 @@
   });
 
   // personal smartwatch link (/eud/watch): TAKweb holds the TAK connection with this user's certificate for the watch
+  // TAK connection of the watch, markers and map layers it has (Admin → Missions: "Maps on watches")
+  function watchStatus(st) {
+    if (!st) return null;
+    const ok = st.link === 'connected';
+    return el('div', { class: 'small', style: 'margin-top:8px' },
+      el('div', { text: `${ok ? '🟢' : '🔴'} TAK connection of the watch: ${st.link || '–'}${st.message && !ok ? ' – ' + st.message : ''}` }),
+      el('div', { text: `Markers: ${st.contacts || 0} · drawings: ${st.drawings || 0}${st.loading ? ' · loading maps …' : ''}` }),
+      el('div', { text: 'Map layers: ' + (st.layers.length ? st.layers.map(l => `${l.name} (${l.n})`).join(', ')
+        : 'none – no mission of this user with KML/KMZ, no data package for all devices or pushed to the user') }),
+      ...(st.errors || []).map(e => el('div', { style: 'color:var(--danger,#e05252)', text: '⚠ ' + e })));
+  }
+
   async function showWatch(u, renew = false) {
     let r;
     try { r = await tapi(`user/${u.id}/watch`, renew ? { method: 'POST', body: {} } : undefined); } catch (e) { return msg(e.message); }
@@ -64,6 +76,7 @@
         el('li', { text: 'Wear OS / Galaxy Watch: scan the QR code with the watch or open the link in the watch browser (Samsung Internet) – GPS of the watch is used.' }),
         el('li', { text: 'Apple Watch: send the link to yourself in Messages and tap it on the watch – no GPS in this view, the distances use the phone (TAKweb/ATAK with the same callsign).' }),
         el('li', { text: 'Garmin: install the Connect IQ app "TAKweb Watch" and paste this link in its settings (Garmin Connect app); the server needs HTTPS with a valid certificate.' })),
+      watchStatus(r.status),
       el('div', { class: 'row', style: 'margin-top:10px' },
         el('button', { type: 'button', text: 'New link (old one stops)', onclick: () => { if (confirm('Make a new watch link? The old one stops working.')) showWatch(u, true); } }),
         el('button', { type: 'button', class: 'danger', text: 'Remove watch access', onclick: async () => {

@@ -464,7 +464,11 @@ A session ends 10 minutes after the last request.
 
 **Maps on the watch**: the watch also gets the map content around it – the lines, areas and points of the KML/KMZ files
 in the **missions its user may see** (by group, without password), in **data packages pushed to the user** (kept 14 days)
-and in the **device profile**, plus drawings, routes and circles that come over the TAK connection. Map images
+and in the **data packages for all devices** (Admin → Data packages: install on enrollment / on connection), plus
+drawings, routes and circles that come over the TAK connection. Every user with a watch link stays connected to the TAK
+server (like a device that is always on), and markers and drawings are kept over restarts – the watch also shows markers
+set while it was off (markers until their stale time, devices 30 minutes after their last report). Admin → Users → ⌚
+Watch link shows the watch's TAK connection, its markers, map layers and loading errors. Map images
 (GroundOverlay) are left out. Mission changes arrive at once, everything else is loaded again every 15 minutes. Admin →
 OpenTAKServer → Missions: "⌚ Maps on watches" switches the three sources, the "⌚ Watch" column single missions.
 `GET /api/watch/map` (lat/lon, for the browser map), `?lite=1&max=400&r=15000` (integer metres around `ref`, simplified to

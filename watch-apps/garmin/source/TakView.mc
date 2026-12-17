@@ -337,7 +337,18 @@ class TakView extends WatchUi.View {
             foot1 = short(c.error, 22);
         } else {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            foot1 = list.size().toString() + " contacts" + (c.sendPos ? (c.fix == null ? " - no GPS" : " - sent " + c.sent.toString()) : " - send off");
+            // short for round screens: "5 ct  GPS 3  map 12"
+            foot1 = list.size().toString() + " ct" + (c.sendPos ? (c.fix == null ? "  no GPS" : "  sent " + c.sent.toString()) : "  send off");
+            if (c.showMap) {
+                var md = c.mapData;
+                if (md == null) {
+                    foot1 = foot1 + "  map ..";
+                } else if (md["ref"] == null) {
+                    foot1 = foot1 + "  map: no pos";
+                } else if (md["f"] instanceof Array) {
+                    foot1 = foot1 + "  map " + md["f"].size().toString();
+                }
+            }
         }
         dc.drawText(w / 2, foot, font, foot1, Graphics.TEXT_JUSTIFY_CENTER);
     }
