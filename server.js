@@ -29,6 +29,8 @@ const { TileCache } = require('./lib/tiles');
 const { TakUsers, TEAM_COLORS, ROLES, maskEmail, makePassword, ANON } = require('./lib/takusers');
 const { TakVideo } = require('./lib/takvideo');
 const { atakPackage, zip } = require('./lib/datapackage');
+const overlay = require('./lib/overlay');
+const watchmap = require('./lib/watchmap');
 const { proxyMedia } = require('./lib/mediaproxy');
 const { KlvFeeds } = require('./lib/klvfeed');
 const { Federation } = require('./lib/federation');
@@ -479,8 +481,79 @@ async function handleOtsAdmin(req, res, route) {
   if (!takUsers.otsConfigured()) return json(res, 400, { error: 'OpenTAKServer is not connected (Settings → OpenTAKServer & registration).' });
   const ots = takUsers.ots();
   const method = req.method;
-  const body = method === 'GET' || method === 'DELETE' ? {} : await readJson(req);
+  const body = method === 'GET' || method === 'DELETE' ? {} : await readJson(req, /^(packages|mapfile)/.test(route) ? 200 * 1024 * 1024 : undefined);
   const seg = route.split('/').map(decodeURIComponent);
+
+  // ---------- data packages (like the OTS page) and the map editor ----------
+  if (route === 'packages' && method === 'GET') {
+    const list = await ots.dataPackages();
+    return json(res, 200, { packages: list.map(d => ({
+      hash: d.hash, name: d.filename || d.name || '', size: d.size || 0, user: d.submission_user || d.submissionUser || d.creator_uid || '',
+      callsign: d.submission_user_callsign || d.callsign || '', time: d.submission_time || d.submissionTime || '',
+      enrollment: !!d.install_on_enrollment, connection: !!d.install_on_connection,
+    })).filter(d => d.hash).sort((a, b) => String(a.name).localeCompare(String(b.name))) });
+  }
+  // upload a file (.zip as it is, .kml/.kmz wrapped into a package) or a map of the editor; optionally into a mission
+  if (route === 'packages' && method === 'POST') {
+    let pkg;
+    if (body.map) pkg = overlay.dataPackage(body.map);
+    else {
+      const name = String(body.name || '').trim();
+      const data = Buffer.from(String(body.data || ''), 'base64');
+      if (!data.length) return json(res, 400, { error: 'Empty file.' });
+      if (/\.(kml|kmz)$/i.test(name)) pkg = overlay.wrapFile(name, data);
+      else if (/\.zip$/i.test(name)) pkg = { filename: overlay.fileName(name.replace(/\.zip$/i, '')) + '.zip', data, hash: require('crypto').createHash('sha256').update(data).digest('hex') };
+      else return json(res, 400, { error: 'Only .zip data packages and .kml/.kmz files.' });
+    }
+    await uploadPackage(ots, pkg);
+    if (body.enrollment || body.connection) {
+      await ots.setDataPackage(pkg.hash, { enrollment: !!body.enrollment, connection: !!body.connection })
+        .catch(e => log('Admin: data package flags –', e.message));
+    }
+    let mission = '';
+    if (body.mission) {
+      await tak.missionAddContent(await adminTakConn(), String(body.mission), [pkg.hash], 'TAKWEB-ADMIN');
+      mission = String(body.mission);
+    }
+    log('Admin: data package uploaded', pkg.filename, mission ? '→ mission ' + mission : '');
+    return json(res, 200, { ok: true, hash: pkg.hash, name: pkg.filename, mission });
+  }
+  const pk = /^packages\/([a-f0-9]{16,128})(\/(download|map|mission))?$/i.exec(route);
+  if (pk && !pk[2] && method === 'PATCH') {
+    await ots.setDataPackage(pk[1], { enrollment: body.enrollment, connection: body.connection });
+    return json(res, 200, { ok: true });
+  }
+  if (pk && !pk[2] && method === 'DELETE') {
+    await ots.deleteDataPackage(pk[1]);
+    log('Admin: data package deleted', pk[1].slice(0, 12));
+    return json(res, 200, { ok: true });
+  }
+  if (pk && pk[3] === 'download' && method === 'GET') {
+    const data = await packageBytes(ots, pk[1]);
+    const name = overlay.fileName(new URL(req.url, 'http://x').searchParams.get('name') || 'package').replace(/\.zip$/i, '') + '.zip';
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${name}"`, 'Content-Length': data.length });
+    return res.end(data);
+  }
+  if (pk && pk[3] === 'map' && method === 'GET') { // open a package in the map editor
+    const name = new URL(req.url, 'http://x').searchParams.get('name') || 'package.zip';
+    return json(res, 200, { map: overlay.readMap(name, await packageBytes(ots, pk[1]), { unzip: tak.unzip, extractContent: tak.extractContent, watchmap }) });
+  }
+  if (pk && pk[3] === 'mission' && method === 'POST') {
+    await tak.missionAddContent(await adminTakConn(), String(body.mission || ''), [pk[1]], 'TAKWEB-ADMIN');
+    log('Admin: data package', pk[1].slice(0, 12), '→ mission', body.mission);
+    return json(res, 200, { ok: true });
+  }
+  // map editor: a file from the computer -> map; a map -> KMZ / KML / data package to download
+  if (route === 'mapfile' && method === 'POST') {
+    const data = Buffer.from(String(body.data || ''), 'base64');
+    return json(res, 200, { map: overlay.readMap(String(body.name || 'map.kml'), data, { unzip: tak.unzip, extractContent: tak.extractContent, watchmap }) });
+  }
+  if (route === 'mapexport' && method === 'POST') {
+    const f = body.format === 'kml' ? { filename: overlay.fileName(overlay.clean(body.map).name) + '.kml', data: Buffer.from(overlay.kml(body.map)), type: 'application/vnd.google-earth.kml+xml' }
+      : body.format === 'zip' ? { ...overlay.dataPackage(body.map), type: 'application/zip' } : { ...overlay.kmz(body.map), type: 'application/vnd.google-earth.kmz' };
+    res.writeHead(200, { 'Content-Type': f.type, 'Content-Disposition': `attachment; filename="${f.filename}"`, 'Content-Length': f.data.length });
+    return res.end(f.data);
+  }
 
   if (route === 'users' && method === 'GET') {
     const [users, groups] = await Promise.all([ots.allUsers(), ots.allGroups().catch(() => [])]);
@@ -856,6 +929,38 @@ function fedMembers() {
 }
 const federation = new Federation({ tak, log, id: fedConfig().id, members: fedMembers, intervalMin: () => fedConfig().intervalMin });
 // client certificate for a member: with user + password (the password is not kept) or from a .p12
+// TAK client certificate of the OTS admin login (for the Marti API: missions, data packages), kept in the store
+async function adminTakConn() {
+  const o = takUsers.t.ots, l = fedLocal();
+  const d = store.data.adminCert || {};
+  if (!d.certPem || d.username !== o.username) {
+    const req = { host: l.altHost || l.host, port: l.enrollPort, username: o.username, password: o.password, uid: 'TAKWEB-ADMIN' };
+    let r;
+    try { r = await tak.enroll(req); } catch (e) {
+      if (e.code !== 'UNTRUSTED') throw new Error('Certificate for the OTS admin: ' + e.message);
+      r = await tak.enroll({ ...req, fingerprint: e.fingerprint }); // our own TAK server
+      r.fingerprint = e.fingerprint;
+    }
+    store.data.adminCert = { username: o.username, certPem: r.certPem, keyPem: r.keyPem, caPems: r.caPems || [], fingerprint: r.fingerprint || '' };
+    store.save();
+  }
+  const c = store.data.adminCert;
+  return { host: l.host, altHost: l.altHost, apiPort: l.apiPort, certPem: c.certPem, keyPem: c.keyPem, caPems: c.caPems, fingerprint: c.fingerprint };
+}
+// a data package onto the TAK server: OTS admin API, else like ATAK over the Marti API
+async function uploadPackage(ots, pkg) {
+  try { await ots.uploadDataPackage(pkg.filename, pkg.data); } catch (e) {
+    if (!(e.status === 404 || e.status === 405)) throw e;
+    await tak.packageUpload(await adminTakConn(), { data: pkg.data, name: pkg.filename, hash: pkg.hash, creatorUid: 'TAKWEB-ADMIN' });
+  }
+}
+async function packageBytes(ots, hash) {
+  try { return await ots.downloadDataPackage(hash); } catch (e) {
+    if (!(e.status === 404 || e.status === 405)) throw e;
+    return tak.packageDownload(await adminTakConn(), hash);
+  }
+}
+
 async function fedCert(target, { host, enrollPort, username, password, p12, p12Password, fingerprint }) {
   if (p12) {
     const r = tak.readP12(String(p12), String(p12Password || ''));

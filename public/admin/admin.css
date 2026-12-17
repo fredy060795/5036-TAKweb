@@ -262,3 +262,22 @@ button.su-go { font-size: 1.15em; padding: 12px 22px; }
 .nw-alarms li { border-left: 3px solid var(--warn); padding: 3px 8px; margin: 2px 0; background: var(--hover); }
 .nw-alarms li.ok { border-left-color: var(--ok); }
 .nw-alarms time { color: var(--mut); margin-right: 8px; }
+
+/* map editor */
+.me-tools { align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.me-modes button.on { background: var(--accent, #2b6cb0); color: #fff; }
+.me-wrap { display: flex; gap: 10px; }
+.me-map { flex: 1; height: 62vh; min-height: 360px; border-radius: 8px; }
+.me-list { width: 300px; max-height: 62vh; overflow: auto; font-size: 13px; }
+.me-item { border: 1px solid var(--line, #ccc); border-radius: 6px; padding: 6px; margin-bottom: 6px; }
+.me-item.sel { outline: 2px solid var(--accent, #2b6cb0); }
+.me-item input[type=text] { width: 100%; }
+.me-item .row { gap: 4px; flex-wrap: wrap; align-items: center; }
+.btn-like { cursor: pointer; display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--line, #ccc); border-radius: 6px; }
+@media (max-width: 800px) { .me-wrap { flex-direction: column; } .me-list { width: auto; } }
+.me-item .row > select, .me-item .row > input, .me-item .row > button { width: auto; flex: none; margin: 0; }
+.me-item .row > input[type=color], .me-tools input[type=color] { width: 40px; height: 30px; padding: 2px; }
+.me-item .row > input[type=number] { width: 90px; }
+.me-tools select, #meMission { width: auto; }
+.me-item > input { margin: 3px 0; }
+.me-tip { font-size: 11px; padding: 1px 4px; }

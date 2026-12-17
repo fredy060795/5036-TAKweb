@@ -101,6 +101,8 @@
     <a href="#otsusers" data-nav="otsusers"><span class="ic">🪪</span>OTS users</a>
     <a href="#otsgroups" data-nav="otsgroups" class="admin-only"><span class="ic">◫</span>Groups</a>
     <a href="#missions" data-nav="missions" class="admin-only"><span class="ic">⟳</span>Missions (Data Sync)</a>
+    <a href="#packages" data-nav="packages" class="admin-only"><span class="ic">📦</span>Data packages</a>
+    <a href="#mapeditor" data-nav="mapeditor" class="admin-only"><span class="ic">✎</span>Map editor (overlays)</a>
     <a href="#mesh" data-nav="mesh" class="admin-only"><span class="ic">⌁</span>Meshtastic</a>
     <a href="#federation" data-nav="federation" class="admin-only"><span class="ic">⇄</span>Federation</a>
     <div class="side-h admin-only">Video</div>
@@ -408,6 +410,48 @@
           PC screen: in TAKweb under Video "Share screen".</p>
       </details>
       <div class="table-wrap"><table class="streams" id="ofTable"><thead><tr><th>Path</th><th>Origin</th><th>Source</th><th>For ATAK</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="card" data-view="packages">
+      <div class="row between"><h2>Data packages <span class="mut small">(on the TAK server – like the OTS page)</span></h2><button id="pkReload" type="button">⟳</button></div>
+      <form id="pkForm" class="row">
+        <div class="grow"><label>File (.zip data package, .kml or .kmz – KML/KMZ become a data package)</label><input type="file" name="file" accept=".zip,.kml,.kmz" required></div>
+        <label class="check"><input type="checkbox" name="enrollment"> install on enrollment</label>
+        <label class="check"><input type="checkbox" name="connection"> install on connection</label>
+        <div><label>Add to mission (optional)</label><select name="mission" class="pkMissions"></select></div>
+        <button class="pri" type="submit">Upload</button>
+      </form>
+      <p class="msg" id="pkMsg"></p>
+      <div class="table-wrap"><table class="streams" id="pkTable"><thead><tr><th>File</th><th>Size</th><th>Uploaded by</th><th>Uploaded</th><th>On enrollment</th><th>On connection</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section class="card" data-view="mapeditor">
+      <div class="row between"><h2>Map editor <span class="mut small">(own overlays → KMZ, data package, mission)</span></h2>
+        <div class="row"><button type="button" id="meNew">New</button><label class="btn-like"><input type="file" id="meOpen" accept=".kml,.kmz,.zip" hidden><span>Open file …</span></label></div></div>
+      <div class="row me-tools">
+        <div class="grow"><input id="meName" placeholder="Name of the map, e.g. OP HABIBI – phase 1" maxlength="80"></div>
+        <div class="row me-modes" id="meModes">
+          <button type="button" data-mode="select" title="Select / move points">✋</button>
+          <button type="button" data-mode="point" title="Point / symbol">● Point</button>
+          <button type="button" data-mode="line" title="Line: click the points, double-click or Finish to end">╱ Line</button>
+          <button type="button" data-mode="area" title="Area: click the corners, double-click or Finish to end">⬠ Area</button>
+          <button type="button" data-mode="rect" title="Rectangle: two corners">▭ Rect</button>
+          <button type="button" data-mode="circle" title="Circle: centre, then the edge">◯ Circle</button>
+        </div>
+        <label title="Colour of new lines and areas">Colour <input type="color" id="meColor" value="#ffcc00"></label>
+        <label title="Points: military symbol (MIL-STD-2525) or a plain dot">Symbol <select id="meAff">
+          <option value="h">Hostile</option><option value="f">Friendly</option><option value="n">Neutral</option><option value="u">Unknown</option><option value="">Plain dot</option></select></label>
+        <button type="button" id="meFinish" class="hidden">✓ Finish</button>
+      </div>
+      <p class="mut small" id="meHint"></p>
+      <div class="me-wrap"><div id="meMap" class="me-map"></div><div class="me-list" id="meList"></div></div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="meKmz">⬇ KMZ</button><button type="button" id="meKml">⬇ KML</button><button type="button" id="meZip">⬇ Data package</button>
+        <span class="grow"></span>
+        <label class="check"><input type="checkbox" id="meEnroll"> install on enrollment</label>
+        <label class="check"><input type="checkbox" id="meConn"> install on connection</label>
+        <select id="meMission" class="pkMissions"></select>
+        <button type="button" class="pri" id="meSave">Save to TAK server</button>
+      </div>
+      <p class="msg" id="meMsg"></p>
     </section>
     <section class="card" data-view="mesh">
       <h2>Set up a radio with TAKweb <span class="mut small">(Chrome/Edge on a PC, radio on USB)</span></h2>
@@ -787,6 +831,7 @@
 <script src="/eud/vendor/leaflet.js"></script>
 <script src="/eud/vendor/milsymbol.js"></script>
 <script src="tracks.js"></script>
+<script src="mapeditor.js"></script>
 <script src="network.js"></script>
 <script src="otswatch.js"></script>
 <script src="/eud/meshproto.js"></script>
