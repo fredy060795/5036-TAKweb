@@ -63,7 +63,7 @@
       el('ul', { class: 'small' },
         el('li', { text: 'Wear OS / Galaxy Watch: scan the QR code with the watch or open the link in the watch browser (Samsung Internet) – GPS of the watch is used.' }),
         el('li', { text: 'Apple Watch: send the link to yourself in Messages and tap it on the watch – no GPS in this view, the distances use the phone (TAKweb/ATAK with the same callsign).' }),
-        el('li', { text: 'Garmin: no browser – needs the Garmin app (Connect IQ, planned).' })),
+        el('li', { text: 'Garmin: install the Connect IQ app "TAKweb Watch" and paste this link in its settings (Garmin Connect app); the server needs HTTPS with a valid certificate.' })),
       el('div', { class: 'row', style: 'margin-top:10px' },
         el('button', { type: 'button', text: 'New link (old one stops)', onclick: () => { if (confirm('Make a new watch link? The old one stops working.')) showWatch(u, true); } }),
         el('button', { type: 'button', class: 'danger', text: 'Remove watch access', onclick: async () => {

@@ -438,12 +438,14 @@ the watch's position arrives as the user (`WATCH-<username>`, same callsign, tea
 |---|---|
 | Wear OS / Galaxy Watch | open the link in the watch browser (e.g. Samsung Internet) – the watch's GPS is sent |
 | Apple Watch | send the link to yourself in Messages and tap it on the watch – this web view has no GPS: distances use the phone (TAKweb/ATAK with the same callsign), the watch sends nothing |
-| Garmin | no browser – needs a Connect IQ app on the same API (planned) |
+| Garmin | no browser – Connect IQ app **TAKweb Watch** in [`watch-apps/garmin`](watch-apps/garmin/README.md) (radar, list, status, own GPS); paste the watch link in its settings in the Garmin Connect app; needs HTTPS with a valid certificate |
 | Phone on the wrist | open the link |
 
 API for native watch apps (header `X-Watch-Token` or `?w=`): `GET /api/watch/state` (own position and its source, the
 contacts with `dist` in m and `brg` in degrees, nearest first), `POST /api/watch/pos` (`lat`, `lon`, `acc`, `course`,
-`speed`, `status`). A session ends 10 minutes after the last request.
+`speed`, `status`). `GET /api/watch/state?lite=1&max=20` gives a short answer for watches with little memory
+(`cs` callsign, `ln`/`lm` link state/message, `me` `w`/`p`/empty, `st` status, `sts` statuses, `c` contacts `{n, k: f|h|n|u, d, b}`).
+A session ends 10 minutes after the last request.
 
 ## Clear map on all devices (after a mission)
 

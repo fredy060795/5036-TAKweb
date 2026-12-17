@@ -733,7 +733,12 @@ async function handleWatchApi(req, res, route) {
   if (!u) return json(res, 401, { error: 'This watch link is not valid (any more) – ask the admin for a new one.' });
   if (!takUsers.otsConfigured()) return json(res, 503, { error: 'OpenTAKServer is not set up on this TAKweb server.' });
   res.setHeader('Cache-Control', 'no-store');
-  if (route === 'state' && req.method === 'GET') return json(res, 200, await watchHub.state(u));
+  if (route === 'state' && req.method === 'GET') {
+    const st = await watchHub.state(u);
+    // compact for watches with little memory (Garmin: a few KB per answer): ?lite=1&max=20
+    if (q.get('lite') === '1') return json(res, 200, watchHub.lite(st, Number(q.get('max')) || 20));
+    return json(res, 200, st);
+  }
   if (route === 'pos' && req.method === 'POST') {
     try { return json(res, 200, await watchHub.position(u, await readJson(req, 4096))); } catch (e) { return json(res, 400, { error: e.message }); }
   }

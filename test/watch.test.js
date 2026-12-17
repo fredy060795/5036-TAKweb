@@ -92,3 +92,18 @@ test('watch: new link or removal ends the old link and the connection', async ()
   u.watchToken = 'x'.repeat(24); u.status = 'blocked';
   assert.equal(hub.userOf('x'.repeat(24)), null); // blocked users have no watch
 });
+
+test('watch: compact answer for Garmin (lite)', async () => {
+  const { hub, u, links } = make();
+  await hub.position(u, { lat: 47, lon: 11 });
+  for (let i = 0; i < 30; i++) links[0].onCot(ev('F' + i, 'a-f-G-U-C', 47 + i / 1000, 11, 'FRIEND NUMBER ' + i + ' LONG NAME'));
+  links[0].onCot(ev('H1', 'a-h-G', 47.0005, 11, 'Enemy'));
+  const l = hub.lite(await hub.state(u), 10);
+  assert.equal(l.cs, 'ALPHA 1');
+  assert.equal(l.me, 'w');
+  assert.equal(l.c.length, 10);
+  assert.deepEqual(Object.keys(l.c[0]).sort(), ['b', 'd', 'k', 'n']);
+  assert.equal(l.c[0].n, 'FRIEND NUMBER 0 ');
+  assert.equal(l.c[1].k, 'h');
+  assert.ok(JSON.stringify(l).length < 1200);
+});

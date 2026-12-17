@@ -1,0 +1,10 @@
+<strings>
+    <string id="AppName">TAKweb Watch</string>
+    <string id="LinkTitle">Watch-Link</string>
+    <string id="LinkPrompt">Watch-Link aus dem TAKweb-Admin einfügen (⌚ Watch link)</string>
+    <string id="SendTitle">Eigene Position senden</string>
+    <string id="IntervalTitle">Sendeintervall</string>
+    <string id="Sec10">10 Sekunden</string>
+    <string id="Sec30">30 Sekunden</string>
+    <string id="Sec60">60 Sekunden</string>
+</strings>
