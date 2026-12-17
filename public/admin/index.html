@@ -384,6 +384,10 @@
         <label class="check small"><input type="checkbox" data-k="missions"> missions of the user (by group)</label>
         <label class="check small"><input type="checkbox" data-k="pushed"> data packages pushed to the user</label>
         <label class="check small"><input type="checkbox" data-k="profile"> data packages for all devices (install on enrollment/connection)</label>
+        <label class="small" title="The Garmin watches get the map as a picture from TAKweb: this base map, the map images (KMZ) of the sources above, lines and areas">base map
+          <select data-p="base"><option value="topo">OpenTopoMap</option><option value="osm">OpenStreetMap</option><option value="esritopo">Esri Topo</option><option value="sat">Esri Satellite</option><option value="none">none (only KMZ maps)</option></select></label>
+        <label class="small" title="Darker keeps the watch's text and symbols readable">brightness
+          <select data-p="dim"><option value="0.4">40 %</option><option value="0.5">50 %</option><option value="0.6">60 %</option><option value="0.75">75 %</option><option value="1">100 %</option></select></label>
       </div>
       <div class="table-wrap"><table class="streams" id="omTable"><thead><tr><th>Mission</th><th>Description</th><th>Groups</th><th>Content</th><th>Created</th><th>⌚ Watch</th><th></th></tr></thead><tbody></tbody></table></div>
     </section>

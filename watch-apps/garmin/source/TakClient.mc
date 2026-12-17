@@ -1,6 +1,7 @@
 // Talks to the TAKweb watch API: polls the contacts, sends the own GPS position with the chosen status.
 import Toybox.Application;
 import Toybox.Communications;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.PersistedContent;
 import Toybox.Math;
@@ -30,6 +31,22 @@ class TakClient {
     var lastState = 0;    // time of the last good state answer (s)
     var mapData = null;   // last answer of /api/watch/map?lite=1: { ref: [lat, lon], f: [{ n, t, c, k, p: [x, y, ...] }] }
     var showMap = true;   // draw the map content (missions, data packages, drawings) in the radar
+
+    // map picture from the server (base map, KMZ map images, lines, areas), north up, centred on mapImgLat/Lon
+    var mapImg = null;    // WatchUi.BitmapResource or Graphics.BitmapReference
+    var mapImgLat = null; // centre of the picture (null: the server's own position of this user)
+    var mapImgLon = null;
+    var mapImgMpp = 0.0;  // metres per pixel of the picture
+    var mapImgErr = 0;    // last error code of the picture, 0 = fine
+    var wantMpp = 0.0;    // what the radar needs now (set by the view)
+    var wantSize = 0;
+    hidden var imgScale = 1.0;  // smaller pictures after "out of memory"
+    hidden var busyImg = false;
+    hidden var lastImg = 0;     // time of the last picture request
+    hidden var imgAt = 0;       // time of the last good picture
+    hidden var reqLat = null;
+    hidden var reqLon = null;
+    hidden var reqMpp = 0.0;
 
     hidden var timer = null;
     hidden var busyState = false;
@@ -71,6 +88,8 @@ class TakClient {
         showMap = sm == null ? true : sm;
         data = null;
         mapData = null;
+        mapImg = null;
+        mapImgErr = 0;
         error = "";
         lastPoll = 0;
         lastMap = 0;
@@ -105,8 +124,10 @@ class TakClient {
         var t = now();
         if (!busyState && t - lastPoll >= (visible ? 4 : 15)) {
             poll();
-        } else if (showMap && visible && data != null && !busyMap && !busyState && t - lastMap >= 60) {
+        } else if (showMap && visible && data != null && !busyMap && !busyState && !busyImg && t - lastMap >= 60) {
             pollMap();
+        } else if (showMap && visible && data != null && !busyMap && !busyState && !busyImg && needImage(t)) {
+            pollImage();
         }
         if (sendPos && fix != null && !busyPos && t - lastSent >= interval) {
             sendPosition();
@@ -145,7 +166,9 @@ class TakClient {
     function pollMap() {
         busyMap = true;
         lastMap = now();
-        Communications.makeWebRequest(base + "/api/watch/map", { "lite" => "1", "max" => "350", "r" => "15000" }, {
+        // with a map picture only the points (names, symbols) come as data, the picture has the lines and areas
+        var pts = mapImg != null && mapImgErr == 0 ? "1" : "0";
+        Communications.makeWebRequest(base + "/api/watch/map", { "lite" => "1", "max" => "350", "r" => "15000", "points" => pts }, {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :headers => { "X-Watch-Token" => token },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
@@ -162,11 +185,78 @@ class TakClient {
         WatchUi.requestUpdate();
     }
 
+    // a new picture: none yet, other zoom, moved a quarter of the radar, older than 2 minutes; after errors every 30 s
+    function needImage(t) {
+        if (wantMpp <= 0.0 || wantSize <= 0) {
+            return false;
+        }
+        if (t - lastImg < (mapImgErr != 0 ? 30 : 3)) {
+            return false;
+        }
+        if (mapImg == null || otherScale(mapImgMpp, wantMpp) || t - imgAt >= 120) {
+            return true;
+        }
+        if (fix != null && mapImgLat != null) {
+            var dx = (fix[1] - mapImgLon) * 111320.0 * Math.cos(Math.toRadians(mapImgLat));
+            var dy = (fix[0] - mapImgLat) * 110540.0;
+            return Math.sqrt(dx * dx + dy * dy) > wantMpp * wantSize / 8.0;
+        }
+        return false;
+    }
+
+    function pollImage() {
+        busyImg = true;
+        lastImg = now();
+        if (otherScale(mapImgMpp, wantMpp)) {
+            mapImg = null; // other zoom: free the memory before the new picture comes
+        }
+        var sz = (wantSize * imgScale).toNumber();
+        reqMpp = wantMpp;
+        reqLat = null;
+        reqLon = null;
+        var params = { "w" => token, "sz" => sz.toString(), "mpp" => wantMpp.format("%.3f") };
+        if (fix != null) {
+            reqLat = fix[0];
+            reqLon = fix[1];
+            params.put("lat", fix[0].format("%.6f"));
+            params.put("lon", fix[1].format("%.6f"));
+        }
+        Communications.makeImageRequest(base + "/api/watch/mapimage", params, {
+            :maxWidth => sz,
+            :maxHeight => sz,
+            :dithering => Communications.IMAGE_DITHERING_FLOYD_STEINBERG
+        }, method(:onImage));
+    }
+
+    function onImage(code as Number, img as WatchUi.BitmapResource or Graphics.BitmapReference or Null) as Void {
+        busyImg = false;
+        if (code == 200 && img != null) {
+            mapImg = img;
+            mapImgMpp = reqMpp;
+            mapImgLat = reqLat;
+            mapImgLon = reqLon;
+            mapImgErr = 0;
+            imgAt = now();
+        } else {
+            mapImgErr = code;
+            if (code == -402 || code == -403) {
+                // too large for this watch's memory: free the old one, next time a smaller picture
+                mapImg = null;
+                imgScale = imgScale > 0.55 ? imgScale - 0.2 : 0.5;
+                lastImg = 0;
+            }
+        }
+        WatchUi.requestUpdate();
+    }
+
     function setShowMap(on) {
         showMap = on;
         Application.Properties.setValue("showMap", on);
         if (on) {
             lastMap = 0;
+            lastImg = 0;
+        } else {
+            mapImg = null;
         }
     }
 
@@ -262,6 +352,15 @@ class TakClient {
         }
         return "Error " + code;
     }
+}
+
+// another zoom: more than 1 % apart
+function otherScale(a, b) {
+    var d = a - b;
+    if (d < 0) {
+        d = -d;
+    }
+    return d > b * 0.01;
 }
 
 function strip(s) {

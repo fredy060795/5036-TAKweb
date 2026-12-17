@@ -60,8 +60,11 @@
     return el('div', { class: 'small', style: 'margin-top:8px' },
       el('div', { text: `${ok ? '🟢' : '🔴'} TAK connection of the watch: ${st.link || '–'}${st.message && !ok ? ' – ' + st.message : ''}` }),
       el('div', { text: `Markers: ${st.contacts || 0} · drawings: ${st.drawings || 0}${st.loading ? ' · loading maps …' : ''}` }),
-      el('div', { text: 'Map layers: ' + (st.layers.length ? st.layers.map(l => `${l.name} (${l.n})`).join(', ')
+      el('div', { text: 'Map layers: ' + (st.layers.length ? st.layers.map(l => `${l.name} (${l.n}${l.images ? ', ' + l.images + ' map images' : ''})`).join(', ')
         : 'none – no mission of this user with KML/KMZ, no data package for all devices or pushed to the user') }),
+      el('div', { text: st.picture ? `Map picture: last sent ${new Date(st.picture.at).toLocaleTimeString()} (${st.picture.size} px, ${st.picture.ms} ms, ${st.picture.images} map images)`
+        : 'Map picture: not asked for yet (Garmin app with "Map" on)' }),
+      ...((st.picture && st.picture.problems) || []).map(e => el('div', { style: 'color:var(--warn,#e0a020)', text: '⚠ ' + e })),
       ...(st.errors || []).map(e => el('div', { style: 'color:var(--danger,#e05252)', text: '⚠ ' + e })));
   }
 

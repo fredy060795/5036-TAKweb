@@ -103,8 +103,13 @@ class TakView extends WatchUi.View {
         var cy = h / 2;
         var r = (w < h ? w : h) / 2 - 6;
         var range = RANGES[rangeIdx];
+        // the map picture: the client asks the server for this scale and size
+        var mpp = range.toFloat() / r;
+        c.wantMpp = mpp;
+        c.wantSize = w > h ? w : h;
+        var img = c.showMap && c.mapImg != null && !otherScale(c.mapImgMpp, mpp);
         var rot = 0.0;
-        if (headUp) {
+        if (headUp && !img) { // the picture is north up
             var ai = Activity.getActivityInfo();
             if (ai != null && ai.currentHeading != null) {
                 rot = Math.toDegrees(ai.currentHeading);
@@ -112,6 +117,18 @@ class TakView extends WatchUi.View {
         }
         var fh = dc.getFontHeight(Graphics.FONT_XTINY);
         labels = [];
+
+        // map picture under everything, moved by my own GPS since it was made
+        if (img) {
+            var bmp = c.mapImg;
+            var ox = 0.0;
+            var oy = 0.0;
+            if (c.fix != null && c.mapImgLat != null) {
+                ox = (c.fix[1] - c.mapImgLon) * 111320.0 * Math.cos(Math.toRadians(c.mapImgLat)) / mpp;
+                oy = (c.fix[0] - c.mapImgLat) * 110540.0 / mpp;
+            }
+            dc.drawBitmap((cx - bmp.getWidth() / 2 - ox).toNumber(), (cy - bmp.getHeight() / 2 + oy).toNumber(), bmp);
+        }
 
         // rings, cross and north
         dc.setPenWidth(1);
@@ -127,7 +144,7 @@ class TakView extends WatchUi.View {
 
         // map content (mission KML/KMZ, data packages, drawings) under everything else
         if (c.showMap && c.mapData != null) {
-            drawMap(dc, c, cx, cy, r, range, rot);
+            drawMap(dc, c, cx, cy, r, range, rot, img);
         }
 
         // me
@@ -201,7 +218,8 @@ class TakView extends WatchUi.View {
     }
 
     // map features: x/y in metres from the server's reference point; moved by my own GPS since then
-    function drawMap(dc, c, cx, cy, r, range, rot) {
+    // img: the map picture has the lines and areas – only the points (symbols with names) here
+    function drawMap(dc, c, cx, cy, r, range, rot, img) {
         var m = c.mapData;
         var f = m["f"];
         var ref = m["ref"];
@@ -224,7 +242,7 @@ class TakView extends WatchUi.View {
         for (var i = 0; i < f.size(); i++) {
             var g = f[i];
             var p = g["p"];
-            if (!(p instanceof Array) || p.size() < 2) {
+            if (!(p instanceof Array) || p.size() < 2 || (img && !"p".equals(g["t"]))) {
                 continue;
             }
             var col = g["c"] == null ? 0xBBBBBB : g["c"];
@@ -262,7 +280,7 @@ class TakView extends WatchUi.View {
                     dc.setColor(col, Graphics.COLOR_TRANSPARENT);
                     dc.fillCircle(fx, fy, 3);
                 }
-                label(dc, short(g["n"], 7), fx, fy + 5, Graphics.COLOR_DK_GRAY);
+                label(dc, short(g["n"], 7), fx, fy + 5, img ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_DK_GRAY);
             }
         }
         dc.setPenWidth(1);
@@ -345,12 +363,14 @@ class TakView extends WatchUi.View {
             foot1 = list.size().toString() + " ct" + (c.sendPos ? (c.fix == null ? "  no GPS" : "  sent " + c.sent.toString()) : "  send off");
             if (c.showMap) {
                 var md = c.mapData;
-                if (md == null) {
-                    foot1 = foot1 + "  map ..";
-                } else if (md["ref"] == null) {
+                if (c.mapImgErr == 409 || (md != null && md["ref"] == null)) {
                     foot1 = foot1 + "  map: no pos";
-                } else if (md["f"] instanceof Array) {
-                    foot1 = foot1 + "  map " + md["f"].size().toString();
+                } else if (c.mapImgErr != 0) {
+                    foot1 = foot1 + "  map err " + c.mapImgErr.toString();
+                } else if (c.mapImg != null) {
+                    foot1 = foot1 + "  map ok";
+                } else {
+                    foot1 = foot1 + "  map ..";
                 }
             }
         }
