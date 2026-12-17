@@ -72,19 +72,24 @@ test('watch: map of missions, pushed packages and live drawings; admin switches 
       if (action === 'missions') return { missions: [{ name: 'Op A' }, { name: 'Secret', password: true }, { name: 'Op B' }] };
       if (action === 'mission') return { overlays: [{ kml: KML, extra: {} }], cot: [cot('m1', 'u-d-f', '<link point="47,11"/><link point="47,11.001"/>')] };
       if (action === 'package') return { overlays: [{ kml: KML.replace('Phase line', 'Pushed line'), extra: {} }], cot: [] };
-      if (action === 'profile') return { empty: true };
       throw new Error('unknown ' + action);
     },
   };
   const u = { username: 'alpha1', password: 'pw', callsign: 'ALPHA 1', status: 'active' };
   const data = {};
-  const hub = new WatchHub({ tak, users: { list: () => [u], save() {}, team: () => ({ name: 'Cyan' }) }, local: () => ({ host: 'tak.test', port: 8089, apiPort: 8443, enrollPort: 8446 }), data: () => data, save() {} });
+  tak.extractContent = require('../lib/tak').extractContent;
+  const overlay = require('../lib/overlay');
+  const shared = overlay.dataPackage({ name: 'For all', features: [{ name: 'Shared line', kind: 'line', color: '#00ff00', pts: [[47, 11], [47, 11.003]] }] });
+  const hub = new WatchHub({ tak, users: { list: () => [u], save() {}, team: () => ({ name: 'Cyan' }) }, local: () => ({ host: 'tak.test', port: 8089, apiPort: 8443, enrollPort: 8446 }), data: () => data, save() {},
+    serverPackages: async () => [{ hash: shared.hash, name: shared.filename }], packageData: async () => shared.data });
   clearInterval(hub.timer);
   await hub.position(u, { lat: 47, lon: 11 });
   const s = hub.sessions.get('alpha1');
   await s.mapsLoading;
-  assert.deepEqual(calls, ['missions', 'mission:Op A', 'mission:Op B', 'profile']);
+  assert.deepEqual(calls, ['missions', 'mission:Op A', 'mission:Op B']);
   let m = await hub.map(u, { lite: true });
+  assert.ok(m.f.some(f => f.n === 'Shared line')); // data package for all devices (admin)
+  assert.ok((await hub.mapStatus(u)).layers.some(l => l.name === 'For_all.zip'));
   assert.equal(m.f.filter(f => f.n.startsWith('Phase line')).length, 2); // two missions
   // a pushed package and a live drawing
   links[0].onCot(cot('push', 'b-f-t-r', `<fileshare filename="plan.zip" senderUrl="https://x/Marti/sync/content?hash=${'ab'.repeat(32)}" sha256="${'ab'.repeat(32)}" name="Plan"/>`));
@@ -105,4 +110,37 @@ test('watch: map of missions, pushed packages and live drawings; admin switches 
   const full = await hub.map(u);
   assert.ok(full.layers.some(l => l.name === 'Op A'));
   assert.equal(full.features[0].pts[0].length, 2);
+});
+
+test('watch: markers stay until their stale time and come back after a restart; devices leave after 30 min', async () => {
+  const links = [];
+  const tak = {
+    async enroll() { return { certPem: 'C', keyPem: 'K', caPems: [] }; },
+    TakLink: class { constructor(o) { Object.assign(this, o); links.push(this); } start() { this.onStatus('connected', ''); } send() {} stop() {} },
+  };
+  const u = { username: 'alpha1', password: 'pw', callsign: 'ALPHA 1', status: 'active', watchToken: 'x'.repeat(24) };
+  const data = {};
+  const mk = () => { const h = new WatchHub({ tak, users: { list: () => [u], save() {}, team: () => ({ color: 'Cyan' }) }, local: () => ({ host: 'tak.test', port: 8089 }), data: () => data, save() {} }); clearInterval(h.timer); return h; };
+  const hub = mk();
+  await hub.position(u, { lat: 47, lon: 11 });
+  links[0].onCot(cot('M1', 'a-h-G', '<contact callsign="Old enemy"/>', 47.001, 11));
+  links[0].onCot(cot('D1', 'a-f-G-U-C', '<contact callsign="BRAVO"/><__group name="Cyan" role="Team Member"/>', 47.002, 11));
+  links[0].onCot(cot('L1', 'u-d-f', '<link point="47,11"/><link point="47,11.001"/><contact callsign="Track"/>'));
+  const s = hub.sessions.get('alpha1');
+  s.contacts.get('M1').t = s.contacts.get('D1').t = Date.now() - 2 * 3600e3; // two hours without news
+  hub.sweep();
+  assert.ok(s.contacts.has('M1')); // marker: stale only in a day
+  assert.ok(!s.contacts.has('D1')); // device: gone
+  hub.drop('alpha1'); // e.g. server restart: what the watch knew is in the store
+  const hub2 = mk();
+  const st = await hub2.state(u);
+  assert.equal(st.contacts.map(c => c.name).join(), 'Old enemy');
+  await hub2.position(u, { lat: 47, lon: 11 });
+  assert.ok((await hub2.map(u, { lite: true })).f.some(f => f.n === 'Track'));
+  // a user without a watch link is disconnected by the sweep, the others stay
+  hub2.sweep(Date.now() + 3600e3);
+  assert.ok(hub2.sessions.has('alpha1'));
+  delete u.watchToken;
+  hub2.sweep();
+  assert.ok(!hub2.sessions.has('alpha1'));
 });

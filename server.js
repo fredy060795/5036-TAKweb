@@ -747,7 +747,9 @@ async function handleTakAdmin(req, res, route) {
     if (method === 'POST') watchHub.token(u, true);
     const link = watchLink(req, u);
     if (wm[2]) return send(res, 200, await QRCode.toString(link, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }), 'image/svg+xml');
-    return json(res, 200, { link });
+    // what this watch has: TAK connection, markers, map layers and what went wrong loading them
+    const status = takUsers.otsConfigured() ? await watchHub.mapStatus(u).catch(e => ({ errors: [e.message], layers: [] })) : null;
+    return json(res, 200, { link, status });
   }
   if (method === 'GET') {
     const m = /^user\/([a-f0-9]+)\/link$/.exec(route);
@@ -1046,6 +1048,10 @@ if (process.env.OTS_WATCH !== '0') otsWatch.start();
 const watchHub = new WatchHub({
   tak, users: takUsers, local: () => fedLocal(), log,
   data: () => store.data.watch || (store.data.watch = {}), save: () => store.save(),
+  // data packages for all devices (Admin → Data packages: install on enrollment / on connection) also on the watches
+  serverPackages: async () => (await takUsers.ots().dataPackages())
+    .filter(d => d.hash && (d.install_on_enrollment || d.install_on_connection)).map(d => ({ hash: d.hash, name: d.filename || d.name || 'package.zip' })),
+  packageData: hash => packageBytes(takUsers.ots(), hash),
 });
 const watchLink = (req, u) => publicBase(req) + '/eud/watch/#w=' + watchHub.token(u);
 
@@ -2401,6 +2407,7 @@ server.on('error', e => {
 });
 
 server.listen(config.port, config.bind, () => {
+  if (takUsers.otsConfigured() && process.env.WATCH_CONNECT !== '0') setTimeout(() => watchHub.startAll(), 5000).unref(); // watches stay connected
   log(`TAKweb running on ${config.tlsCert ? 'https' : 'http'}://${config.bind}:${server.address().port}`);
   log(`Version ${VERSION}`);
   log(`Public address: ${config.publicUrl || '(from request)'}${config.adminHost ? ', admin domain: ' + config.adminHost : ''}`);
