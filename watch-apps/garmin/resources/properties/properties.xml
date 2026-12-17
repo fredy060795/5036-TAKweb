@@ -1,0 +1,6 @@
+<properties>
+    <!-- the watch link from the TAKweb admin (⌚ Watch link), e.g. https://takweb.example/eud/watch/#w=abc... -->
+    <property id="watchLink" type="string"></property>
+    <property id="interval" type="number">30</property>
+    <property id="sendPos" type="boolean">true</property>
+</properties>

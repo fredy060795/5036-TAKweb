@@ -1,0 +1,2 @@
+# defaults: sources in source/, resources in resources/, German texts in resources-deu/
+project.manifest = manifest.xml

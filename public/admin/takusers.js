@@ -52,6 +52,26 @@
       img, el('div', { class: 'link' }, ...Object.values(copyField(url))), el('div', { class: 'row', style: 'margin-top:10px' }, print));
   });
 
+  // personal smartwatch link (/eud/watch): TAKweb holds the TAK connection with this user's certificate for the watch
+  async function showWatch(u, renew = false) {
+    let r;
+    try { r = await tapi(`user/${u.id}/watch`, renew ? { method: 'POST', body: {} } : undefined); } catch (e) { return msg(e.message); }
+    const img = el('img', { class: 'qr', alt: 'Watch QR code', src: `/api/admin/takusers/user/${u.id}/watch.svg?t=${Date.now()}` });
+    openModal('Watch: ' + (u.callsign || u.username),
+      el('p', { class: 'mut small', text: 'Small TAKweb for the watch: friends and hostiles with distance and direction, map, own position and status to the TAK server – as this user.' }),
+      img, el('div', { class: 'link' }, ...Object.values(copyField(r.link))),
+      el('ul', { class: 'small' },
+        el('li', { text: 'Wear OS / Galaxy Watch: scan the QR code with the watch or open the link in the watch browser (Samsung Internet) – GPS of the watch is used.' }),
+        el('li', { text: 'Apple Watch: send the link to yourself in Messages and tap it on the watch – no GPS in this view, the distances use the phone (TAKweb/ATAK with the same callsign).' }),
+        el('li', { text: 'Garmin: install the Connect IQ app "TAKweb Watch" and paste this link in its settings (Garmin Connect app); the server needs HTTPS with a valid certificate.' })),
+      el('div', { class: 'row', style: 'margin-top:10px' },
+        el('button', { type: 'button', text: 'New link (old one stops)', onclick: () => { if (confirm('Make a new watch link? The old one stops working.')) showWatch(u, true); } }),
+        el('button', { type: 'button', class: 'danger', text: 'Remove watch access', onclick: async () => {
+          if (!confirm('Remove the watch access of ' + (u.callsign || u.username) + '?')) return;
+          try { await tapi(`user/${u.id}/watch`, { method: 'DELETE' }); closeModal(); msg('Watch access removed.', true); } catch (e) { msg(e.message); }
+        } })));
+  }
+
   // ---------------- Tabs ----------------
   for (const b of document.querySelectorAll('[data-takt]')) {
     b.addEventListener('click', () => {
@@ -168,6 +188,7 @@
       more.append(el('button', { class: 'sm', type: 'button', text: 'New ATAK QR', onclick: () => run('qr', { method: 'POST', body: {} }, r => showAtakQr(r.user, true)) }));
     }
     more.append(el('button', { class: 'sm', type: 'button', text: 'Copy access link', onclick: async ev => { const r = await tapi(`user/${u.id}/link`); copy(r.link, ev.target); } }));
+    if (u.username && u.status === 'active') more.append(el('button', { class: 'sm', type: 'button', text: '⌚ Watch link', onclick: () => showWatch(u) }));
     more.append(el('button', { class: 'sm admin-only', type: 'button', text: 'Delete', onclick: () => {
       if (confirm(`Delete ${u.callsign}?${u.username ? ' The OTS account will be deleted as well.' : ''}`)) run('', { method: 'DELETE' });
     } }));

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>TAKweb Watch</title>
+<link rel="icon" href="/eud/icon-192.png">
+<style>
+  :root { --bg: #000; --fg: #e8eef3; --mut: #8a97a3; --line: #23303b; --f: #39a0ff; --h: #ff3b30; --n: #34c759; --u: #ffcc00; --ok: #34c759; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.25 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; background: #15202a; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  button.on { background: #0b3d6b; border-color: var(--f); }
+  .hidden { display: none !important; }
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  /* round watches: keep content inside the circle */
+  @media (shape: round) { #app { padding: 8vmin 10vmin; } }
+  header { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 12px; color: var(--mut); }
+  header b { color: var(--fg); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--h); flex: none; }
+  .dot.ok { background: var(--ok); }
+  main { flex: 1; position: relative; min-height: 0; }
+  .view { position: absolute; inset: 0; overflow: auto; }
+  nav { display: flex; gap: 4px; padding: 4px; }
+  nav button { flex: 1; padding: 7px 0; font-size: 18px; border-radius: 14px; }
+  #radar { width: 100%; height: 100%; display: block; touch-action: none; }
+  .zoom { position: absolute; right: 4px; bottom: 4px; display: flex; flex-direction: column; gap: 4px; }
+  .zoom button { width: 36px; height: 36px; padding: 0; font-size: 20px; border-radius: 50%; }
+  .near { position: absolute; left: 6px; bottom: 6px; font-size: 13px; pointer-events: none; text-shadow: 0 0 3px #000; }
+  .near b { font-size: 17px; }
+  ul.list { list-style: none; margin: 0; padding: 0 4px; }
+  ul.list li { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  .k { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .k.friend { background: var(--f); border-radius: 50%; } .k.hostile { background: var(--h); transform: rotate(45deg); }
+  .k.neutral { background: var(--n); } .k.unknown { background: var(--u); }
+  .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ds { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .ar { display: inline-block; width: 18px; text-align: center; color: var(--mut); }
+  .filt { display: flex; gap: 4px; padding: 4px; position: sticky; top: 0; background: var(--bg); }
+  .filt button { flex: 1; padding: 5px 0; font-size: 12px; }
+  #map { position: absolute; inset: 0; background: #111; }
+  .menu { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .menu h3 { margin: 6px 0 0; font-size: 12px; color: var(--mut); text-transform: uppercase; letter-spacing: .05em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .st-Help.on { background: #6b0b0b; border-color: var(--h); }
+  .mut { color: var(--mut); font-size: 12px; }
+  .msg { padding: 16px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span class="dot" id="dot"></span><b id="who">TAKweb Watch</b><span id="pos">–</span></header>
+  <main>
+    <section class="view" data-v="radar"><canvas id="radar"></canvas><div class="near" id="near"></div>
+      <div class="zoom"><button type="button" id="zin">+</button><button type="button" id="zout">−</button></div></section>
+    <section class="view hidden" data-v="list">
+      <div class="filt"><button type="button" data-f="" class="on">All</button><button type="button" data-f="hostile">Hostile</button><button type="button" data-f="friend">Friend</button></div>
+      <ul class="list" id="list"></ul></section>
+    <section class="view hidden" data-v="map"><div id="map"></div></section>
+    <section class="view hidden" data-v="menu"><div class="menu">
+      <h3>My position to the server</h3>
+      <div class="grid"><button type="button" id="gpsOn">Send: on</button><select id="every" style="font:inherit;background:#15202a;color:inherit;border:1px solid var(--line);border-radius:12px;padding:8px">
+        <option value="10">every 10 s</option><option value="30" selected>every 30 s</option><option value="60">every 60 s</option></select></div>
+      <p class="mut" id="gpsInfo"></p>
+      <h3>Status</h3>
+      <div class="grid" id="stBtns"></div>
+      <h3>Info</h3>
+      <p class="mut" id="info"></p>
+    </div></section>
+    <div class="msg hidden" id="msg"></div>
+  </main>
+  <nav><button type="button" data-go="radar" class="on" title="Radar">◎</button><button type="button" data-go="list" title="List">☰</button><button type="button" data-go="map" title="Map">🗺</button><button type="button" data-go="menu" title="Menu">⚙</button></nav>
+</div>
+<script>
+'use strict';
+// TAKweb Watch: small EUD for smartwatches (lib/watch.js). The personal link carries #w=<token>; it is kept on the
+// watch so a bookmark of /eud/watch/ works too.
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private */ } } };
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get('w')) { store.set('watch.token', hash.get('w')); history.replaceState(null, '', location.pathname); }
+const TOKEN = store.get('watch.token') || '';
+const COLORS = { friend: '#39a0ff', hostile: '#ff3b30', neutral: '#34c759', unknown: '#ffcc00' };
+let S = null, view = 'radar', range = Number(store.get('watch.range')) || 1000, filter = '', heading = null;
+
+const fmtD = m => m == null ? '–' : m < 1000 ? Math.round(m) + ' m' : m < 10000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 1000) + ' km';
+const arrow = b => b == null ? '' : '↑↗→↘↓↙←↖'[Math.round(((b - (heading || 0)) + 360) % 360 / 45) % 8];
+const msg = t => { $('msg').textContent = t; $('msg').classList.toggle('hidden', !t); };
+
+async function api(path, body) {
+  const r = await fetch('/api/watch/' + path, { method: body ? 'POST' : 'GET', headers: { 'X-Watch-Token': TOKEN, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Error ' + r.status), { status: r.status });
+  return j;
+}
+
+// ---------- views ----------
+for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => show(b.dataset.go));
+function show(v) {
+  view = v;
+  for (const s of document.querySelectorAll('.view')) s.classList.toggle('hidden', s.dataset.v !== v);
+  for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.go === v);
+  if (v === 'map') openMap();
+  render();
+}
+for (const b of document.querySelectorAll('.filt button')) b.addEventListener('click', () => {
+  filter = b.dataset.f;
+  for (const x of document.querySelectorAll('.filt button')) x.classList.toggle('on', x === b);
+  render();
+});
+const RANGES = [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000];
+function zoom(dir) { const i = Math.max(0, Math.min(RANGES.length - 1, RANGES.indexOf(range) + dir)); range = RANGES[i] || 1000; store.set('watch.range', range); render(); }
+$('zin').addEventListener('click', () => zoom(-1));
+$('zout').addEventListener('click', () => zoom(1));
+
+function render() {
+  if (!S) return;
+  $('who').textContent = S.callsign + (S.status ? ' · ' + S.status : '');
+  $('dot').className = 'dot' + (S.link.state === 'connected' ? ' ok' : '');
+  $('dot').title = S.link.message || S.link.state;
+  $('pos').textContent = S.me ? (S.me.src === 'watch' ? '⌚ GPS' : '📱 phone') : 'no position';
+  if (view === 'radar') drawRadar();
+  else if (view === 'list') drawList();
+  else if (view === 'map') drawMap();
+  else if (view === 'menu') drawMenu();
+}
+
+// radar: own position in the middle, north up (heading up when the watch has a compass), rings at range/2 and range
+function drawRadar() {
+  const c = $('radar'), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr);
+  const cx = r.width / 2, cy = r.height / 2, rad = Math.min(cx, cy) - 14;
+  g.strokeStyle = '#23303b'; g.lineWidth = 1;
+  for (const f of [0.5, 1]) { g.beginPath(); g.arc(cx, cy, rad * f, 0, 2 * Math.PI); g.stroke(); }
+  // ring distances on the lower left (the top stays free for north and contacts)
+  g.fillStyle = '#8a97a3'; g.font = '10px system-ui'; g.textAlign = 'center';
+  const ll = Math.SQRT1_2;
+  g.fillText(fmtD(range / 2), cx - rad / 2 * ll, cy + rad / 2 * ll + 10); g.textAlign = 'left'; g.fillText(fmtD(range), cx - rad + 3, cy - 3); g.textAlign = 'center';
+  const rot = (heading || 0) * Math.PI / 180;
+  g.fillStyle = '#ff3b30'; g.fillText('N', cx + Math.sin(-rot) * (rad + 8), cy - Math.cos(-rot) * (rad + 8) + 4);
+  g.fillStyle = '#e8eef3'; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5, cy + 6); g.lineTo(cx - 5, cy + 6); g.closePath(); g.fill();
+  if (!S.me) { $('near').innerHTML = '<span class="mut">No own position yet</span>'; return; }
+  for (const k of S.contacts) {
+    if (k.dist == null || k.stale) continue;
+    const d = Math.min(k.dist / range, 1.04) * rad, a = (k.brg - (heading || 0)) * Math.PI / 180;
+    const x = cx + Math.sin(a) * d, y = cy - Math.cos(a) * d;
+    g.fillStyle = COLORS[k.kind] || COLORS.unknown;
+    g.beginPath();
+    if (k.kind === 'hostile') { g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); } else g.arc(x, y, 5, 0, 2 * Math.PI);
+    g.fill();
+    if (k.dist <= range && (k.kind === 'hostile' || k.dist < range / 2)) { g.fillStyle = '#e8eef3'; g.font = '10px system-ui'; g.fillText(k.name.slice(0, 12), x, y + 16); }
+  }
+  const h = S.contacts.find(k => k.kind === 'hostile' && k.dist != null && !k.stale);
+  const f = S.contacts.find(k => k.kind === 'friend' && k.dist != null && !k.stale);
+  $('near').innerHTML = h ? `<span style="color:var(--h)">◆ <b>${fmtD(h.dist)}</b> ${arrow(h.brg)}</span>` : f ? `<span style="color:var(--f)">● <b>${fmtD(f.dist)}</b> ${arrow(f.brg)}</span>` : '';
+}
+
+function drawList() {
+  const list = S.contacts.filter(k => !filter || k.kind === filter);
+  $('list').replaceChildren(...list.slice(0, 80).map(k => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="k ${k.kind}"></span><span class="nm"></span><span class="ar">${arrow(k.brg)}</span><span class="ds">${fmtD(k.dist)}</span>`;
+    li.querySelector('.nm').textContent = k.name + (k.stale ? ' (old)' : '');
+    li.addEventListener('click', () => { show('map'); if (map) map.setView([k.lat, k.lon], 16); });
+    return li;
+  }));
+  if (!list.length) $('list').innerHTML = '<li class="mut">Nothing in sight.</li>';
+}
+
+// map: Leaflet from TAKweb (loaded only when opened), tiles through the TAKweb tile cache
+let map = null, layer = null, meMark = null, mapLoading = false;
+function openMap() {
+  if (map || mapLoading) return;
+  mapLoading = true;
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/eud/vendor/leaflet.css'; document.head.append(css);
+  const js = document.createElement('script'); js.src = '/eud/vendor/leaflet.js';
+  js.onload = () => {
+    map = L.map('map', { zoomControl: true, attributionControl: false }).setView(S && S.me ? [S.me.lat, S.me.lon] : [48, 11], S && S.me ? 15 : 5);
+    L.tileLayer('/eud/tiles/osm/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    drawMap();
+    // first view: me and the contacts within 2 km
+    if (S && S.me) {
+      const pts = [[S.me.lat, S.me.lon]].concat(S.contacts.filter(k => k.dist != null && k.dist < 2000).map(k => [k.lat, k.lon]));
+      if (pts.length > 1) map.fitBounds(pts, { padding: [16, 16], maxZoom: 17 });
+    }
+  };
+  document.head.append(js);
+}
+function drawMap() {
+  if (!map || !S) return;
+  layer.clearLayers();
+  for (const k of S.contacts) {
+    const col = COLORS[k.kind] || COLORS.unknown;
+    const m = k.kind === 'hostile'
+      ? L.marker([k.lat, k.lon], { icon: L.divIcon({ className: '', html: `<div style="width:14px;height:14px;background:${col};transform:rotate(45deg);border:2px solid #000"></div>`, iconSize: [14, 14] }) })
+      : L.circleMarker([k.lat, k.lon], { radius: 6, color: '#000', weight: 2, fillColor: col, fillOpacity: k.stale ? 0.4 : 1 });
+    m.bindTooltip(`${k.name} ${fmtD(k.dist)}`);
+    layer.addLayer(m);
+  }
+  if (S.me) {
+    if (!meMark) meMark = L.circleMarker([S.me.lat, S.me.lon], { radius: 7, color: '#fff', weight: 3, fillColor: '#39a0ff', fillOpacity: 1 }).addTo(map);
+    else meMark.setLatLng([S.me.lat, S.me.lon]);
+  }
+}
+
+// ---------- own position (GPS of the watch) and status ----------
+let sendOn = store.get('watch.send') !== '0', lastFix = null, lastSent = 0, status = '';
+const hasGps = 'geolocation' in navigator && window.isSecureContext;
+function drawMenu() {
+  $('gpsOn').textContent = 'Send: ' + (sendOn ? 'on' : 'off');
+  $('gpsOn').classList.toggle('on', sendOn);
+  $('every').value = store.get('watch.every') || '30';
+  $('gpsInfo').textContent = !hasGps ? 'This watch gives the page no GPS – distances use your phone\'s position (TAKweb/ATAK with the same callsign).'
+    : lastFix ? `GPS ±${Math.round(lastFix.acc)} m · sent ${S ? S.sent : 0}×` : 'Waiting for GPS …';
+  const sts = (S && S.statuses) || [];
+  if ($('stBtns').childElementCount !== sts.length) {
+    $('stBtns').replaceChildren(...sts.map(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.className = 'st-' + s; b.addEventListener('click', () => setStatus(s === status ? '' : s)); return b; }));
+  }
+  for (const b of $('stBtns').children) b.classList.toggle('on', b.textContent === status);
+  $('info').textContent = S ? `${S.callsign}${S.team ? ' · ' + S.team : ''} · TAK: ${S.link.state}${S.link.message ? ' – ' + S.link.message : ''}` : '';
+}
+$('gpsOn').addEventListener('click', () => { sendOn = !sendOn; store.set('watch.send', sendOn ? '1' : '0'); drawMenu(); });
+$('every').addEventListener('change', () => store.set('watch.every', $('every').value));
+async function setStatus(s) {
+  status = s;
+  drawMenu();
+  if (lastFix) await sendPos(true);
+  if (s === 'Help' && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+}
+async function sendPos(force) {
+  if (!lastFix || !sendOn) return;
+  const every = (Number(store.get('watch.every')) || 30) * 1000;
+  if (!force && Date.now() - lastSent < every) return;
+  lastSent = Date.now();
+  try { await api('pos', { lat: lastFix.lat, lon: lastFix.lon, acc: lastFix.acc, course: lastFix.course, speed: lastFix.speed, status }); } catch (e) { /* next time */ }
+}
+if (hasGps) {
+  navigator.geolocation.watchPosition(p => {
+    lastFix = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, course: p.coords.heading, speed: p.coords.speed };
+    sendPos(false);
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+}
+// compass (where the watch gives one): radar and arrows heading up
+window.addEventListener('deviceorientationabsolute', e => { if (e.alpha != null) heading = (360 - e.alpha) % 360; });
+window.addEventListener('deviceorientation', e => { if (e.webkitCompassHeading != null) heading = e.webkitCompassHeading; });
+
+// ---------- poll ----------
+async function poll() {
+  if (!TOKEN) { msg('Open your personal watch link from the TAKweb admin (QR code or message).'); return; }
+  try {
+    S = await api('state');
+    if (S.status !== undefined && !status) status = S.status;
+    msg('');
+    render();
+  } catch (e) {
+    msg(e.message);
+    if (e.status === 401) return; // link revoked
+  }
+  setTimeout(poll, document.hidden ? 15000 : 4000);
+}
+window.addEventListener('resize', render);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+poll();
+</script>
+</body>
+</html>
