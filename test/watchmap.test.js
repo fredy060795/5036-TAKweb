@@ -94,7 +94,7 @@ test('watch: map of missions, pushed packages and live drawings; admin switches 
   // a pushed package and a live drawing
   links[0].onCot(cot('push', 'b-f-t-r', `<fileshare filename="plan.zip" senderUrl="https://x/Marti/sync/content?hash=${'ab'.repeat(32)}" sha256="${'ab'.repeat(32)}" name="Plan"/>`));
   links[0].onCot(cot('live1', 'u-d-r', '<link point="47,11"/><link point="47,11.002"/><link point="47.002,11.002"/><link point="47.002,11"/><contact callsign="Box"/>'));
-  await new Promise(r => setImmediate(r));
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); // the package is read between requests
   assert.equal(data.pushed.alpha1[0].name, 'plan.zip');
   m = await hub.map(u, { lite: true });
   assert.ok(m.f.some(f => f.n.startsWith('Pushed line')));
@@ -143,4 +143,42 @@ test('watch: markers stay until their stale time and come back after a restart; 
   delete u.watchToken;
   hub2.sweep();
   assert.ok(!hub2.sessions.has('alpha1'));
+});
+
+test('watch: a TAK connection that failed (OTS not ready, certificate refused, not trusted) is built again', async () => {
+  const links = [];
+  let otsUp = false, enrolled = 0;
+  const tak = {
+    async enroll() { if (!otsUp) throw new Error('connect ECONNREFUSED'); enrolled++; return { certPem: 'C' + enrolled, keyPem: 'K', caPems: [] }; },
+    TakLink: class { constructor(o) { Object.assign(this, o); links.push(this); } start() { this.onStatus('connected', ''); } send() {} stop() { this.stopped = true; } },
+  };
+  const u = { username: 'alpha1', password: 'pw', callsign: 'ALPHA 1', status: 'active', watchToken: 'x'.repeat(24) };
+  const data = {};
+  const hub = new WatchHub({ tak, users: { list: () => [u], save() {}, team: () => ({}) }, local: () => ({ host: 'tak.test', port: 8089 }), data: () => data, save() {} });
+  clearInterval(hub.timer);
+  hub.startAll(); // server start: OTS not up yet
+  await new Promise(r => setImmediate(r));
+  let s = hub.sessions.get('alpha1');
+  assert.equal(s.state, 'error');
+  assert.equal((await hub.state(u)).link.state, 'error'); // within 30 s: no new attempt
+  otsUp = true;
+  s.started -= 31000;
+  hub.sweep(); // the sweep tries again
+  await new Promise(r => setImmediate(r));
+  s = hub.sessions.get('alpha1');
+  assert.equal(s.state, 'connected');
+  assert.equal(links.length, 1);
+  // OTS refuses the certificate: a new one with the next session
+  links[0].onStatus('error', 'Server rejected the client certificate (bad certificate).');
+  assert.equal(data.certs.alpha1, undefined);
+  s.started -= 31000;
+  assert.equal((await hub.state(u)).link.state, 'connected'); // the watch's next request builds it again
+  assert.ok(links[0].stopped);
+  assert.equal(links.length, 2);
+  assert.equal(data.certs.alpha1.certPem, 'C2');
+  // server certificate not trusted: the link gives up, the session does not
+  links[1].closed = true;
+  hub.sessions.get('alpha1').started -= 31000;
+  await hub.state(u);
+  assert.equal(links.length, 3);
 });
