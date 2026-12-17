@@ -31,7 +31,7 @@ test('watchmap: KML lines, areas, points with colours; images left out', () => {
 
 test('watchmap: TAK drawings, routes, circles and objects', () => {
   const line = wm.cotFeature(cot('d1', 'u-d-f', '<link point="47,11"/><link point="47.01,11.01"/><strokeColor value="-65536"/><contact callsign="Route"/>'));
-  assert.deepEqual(line, { n: 'Route', t: 'l', c: 0xFF0000, pts: [[47, 11], [47.01, 11.01]] });
+  assert.deepEqual(line, { n: 'Route', t: 'l', c: 0xFF0000, pts: [[47, 11], [47.01, 11.01]], u: 'd1' });
   assert.equal(wm.cotFeature(cot('r', 'u-d-r', '<link point="47,11"/><link point="47,11.1"/><link point="47.1,11.1"/><link point="47.1,11"/>')).t, 'a');
   const circle = wm.cotFeature(cot('c', 'u-d-c-c', '<shape><ellipse major="100" minor="100" angle="0"/></shape>'));
   assert.equal(circle.t, 'a');

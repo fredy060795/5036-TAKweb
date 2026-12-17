@@ -826,6 +826,8 @@ async function handleWatchApi(req, res, route) {
   if (route === 'map' && req.method === 'GET') {
     return json(res, 200, await watchHub.map(u, { lite: q.get('lite') === '1', max: Number(q.get('max')) || 400, radius: Number(q.get('r')) || 15000, points: q.get('points') === '1' }));
   }
+  // the watch user clears the markers and drawings on his watch (menu → Clear markers)
+  if (route === 'clear' && req.method === 'POST') return json(res, 200, watchHub.clearMine(u));
   // the map picture (PNG) around the watch: ?w=TOKEN&sz=240&mpp=4.2[&lat=&lon=] (Garmin makeImageRequest: token in the URL)
   if (route === 'mapimage' && req.method === 'GET') {
     const num = k => (q.get(k) == null || q.get(k) === '' ? NaN : Number(q.get(k)));
@@ -1150,7 +1152,7 @@ async function recApply() {
       Object.assign(recState, { state, message: message || '' });
       if (/rejected the client certificate/.test(message || '')) { d.certPem = ''; store.save(); } // e.g. revoked: a new one next time
     },
-    onCot: xml => { tracks.cot(xml); hq.cot(xml); netmap.cot(xml); },
+    onCot: xml => { tracks.cot(xml); hq.cot(xml); netmap.cot(xml); watchHub.serverCot(xml); },
   });
   recLink.start();
   return '';
@@ -1765,6 +1767,7 @@ async function handleAdminApi(req, res, route) {
     store.data.mapClear = { id: crypto.randomBytes(6).toString('hex'), time: new Date().toISOString(), cats, note: String(body.note || '').slice(0, 200) };
     store.save();
     broadcastMapClear();
+    watchHub.mapClear(store.data.mapClear); // the watches clear at once
     log('Map clear requested:', cats.join(', '));
     return json(res, 200, { request: store.data.mapClear, devices: takLinks.size });
   }
@@ -1772,6 +1775,7 @@ async function handleAdminApi(req, res, route) {
     store.data.mapClear = null;
     store.save();
     broadcastMapClear();
+    watchHub.mapClear(null);
     return json(res, 200, { request: null, devices: takLinks.size });
   }
   // radios set up in the admin get their own TAK user: the invitation goes onto the radio (Meshtastic → set up a radio)
