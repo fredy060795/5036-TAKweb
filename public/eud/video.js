@@ -56,19 +56,26 @@
 
   // ---------------- Registration + server ----------------
 
-  async function ensureLink() {
+  async function ensureLink(again) {
     if (link) return link;
+    // privacy policy of the server (lib/privacy.js): the version accepted in TAKweb, asked here when it is missing
+    const origin = new URL(R('/api/app/register'), location.href).origin;
+    const pv = window.eud && window.eud.privacyVersion ? window.eud.privacyVersion(origin) : 0;
     let res;
     try {
       res = await fetch(R('/api/app/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: profile.callsign || 'EUD', unit: profile.team, source: 'eud' }),
+        body: JSON.stringify({ name: profile.callsign || 'EUD', unit: profile.team, source: 'eud', privacy: pv }),
       });
     } catch (e) {
       throw new Error(`TAKweb server not reachable for the video sign-up (${e.message}) – check the internet connection and try again.`);
     }
     const data = await res.json().catch(() => ({}));
+    if (!res.ok && data.privacy && !again && window.eud && window.eud.askPrivacy) {
+      if (await window.eud.askPrivacy(origin, data.privacy)) return ensureLink(true);
+      throw new Error('Privacy policy of the server declined – no video.');
+    }
     if (!res.ok) throw new Error(data.error || 'Sign-up at the server failed.');
     link = { u: data.u, s: data.s, k: data.k };
     store.set('eud.video', link);

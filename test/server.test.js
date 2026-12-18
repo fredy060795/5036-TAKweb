@@ -1244,3 +1244,99 @@ test('radio pages (takweb.local, private addresses) may use the EUD API from the
   assert.equal(ok.headers.get('access-control-allow-origin'), 'https://takweb.local');
   assert.equal((await fetch(base + '/api/admin/state', { headers: { Origin: 'https://takweb.local' } })).headers.get('access-control-allow-origin'), null, 'never the admin');
 });
+
+test('privacy policy: written by the operator, accepted once on registration, access page, TAKweb and camera sign-up', async () => {
+  const post = (p, body, headers = {}) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+    .then(async r => ({ status: r.status, data: await r.json().catch(() => ({})) }));
+  // off by default: no text of the software applies to a server, the page says so
+  assert.match(await (await fetch(base + '/privacy')).text(), /has not published a privacy policy/);
+  assert.equal((await (await fetch(base + '/api/privacy')).json()).privacy, null);
+  let r = await api('privacy');
+  assert.equal(r.data.enabled, false);
+  assert.match(r.data.template, /\[OPERATOR NAME/);
+  // the template cannot be switched on as it is
+  r = await api('privacy', { method: 'PUT', body: { enabled: true, title: 'Privacy', text: r.data.template } });
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /PLACEHOLDERS/);
+  assert.equal((await api('privacy', { method: 'PUT', body: { enabled: true, title: 'Privacy', text: '' } })).status, 400);
+  r = await api('privacy', { method: 'PUT', body: { enabled: true, title: 'Privacy – Test Unit', text: 'We <b>process</b> your position.' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.active, true);
+  assert.equal(r.data.version, 1);
+  const page = await (await fetch(base + '/privacy')).text();
+  assert.match(page, /We &lt;b&gt;process&lt;\/b&gt; your position/, 'escaped');
+  assert.equal((await (await fetch(base + '/api/privacy')).json()).privacy.version, 1);
+  assert.equal((await (await fetch(base + '/api/access/config')).json()).privacy.version, 1);
+  assert.equal((await (await fetch(base + '/api/app/info')).json()).privacy.version, 1);
+  for (const p of ['/assets/privacy.js', '/admin/privacy.js']) assert.equal((await fetch(base + p)).status, 200, p);
+
+  // registration: only with the accepted version
+  await api('takusers/registration', { method: 'POST', body: { open: true, emailConfirm: false, codeword: '' } });
+  const reg = { name: 'Pia Privacy', email: 'pia@example.com' };
+  r = await post('/api/access/register', reg);
+  assert.equal(r.status, 409);
+  assert.equal(r.data.privacy.version, 1);
+  r = await post('/api/access/register', { ...reg, privacy: 1 });
+  assert.equal(r.status, 200);
+  const token = r.data.token;
+  const me = () => fetch(base + '/api/access/me', { headers: { 'X-Access-Token': token } }).then(x => x.json());
+  assert.equal((await me()).privacy, null, 'accepted with the request');
+  let users = (await api('takusers/state')).data.users;
+  assert.equal(users.find(u => u.email === 'pia@example.com').privacy.version, 1);
+
+  // a changed text is asked again on the access page; until then nothing else of the access works
+  r = await api('privacy', { method: 'PUT', body: { enabled: true, title: 'Privacy – Test Unit', text: 'We process your position and chat.' } });
+  assert.equal(r.data.version, 2);
+  assert.equal((await me()).privacy.version, 2);
+  r = await fetch(base + '/api/access/qr/eud.svg?t=' + token);
+  assert.equal(r.status, 403);
+  assert.equal((await r.json()).privacy.version, 2);
+  assert.equal((await post('/api/access/privacy', { version: 1 }, { 'X-Access-Token': token })).status, 409, 'an old version is not enough');
+  assert.equal((await post('/api/access/privacy', { version: 2 }, { 'X-Access-Token': token })).status, 200);
+  assert.equal((await me()).privacy, null);
+  // a minor correction keeps the version
+  r = await api('privacy', { method: 'PUT', body: { enabled: true, title: 'Privacy – Test Unit', text: 'We process your position and chats.', reask: false } });
+  assert.equal(r.data.version, 2);
+  assert.equal((await me()).privacy, null);
+
+  // camera sign-up
+  assert.equal((await post('/api/app/register', { name: 'Cam Privacy' })).status, 409);
+  assert.equal((await post('/api/app/register', { name: 'Cam Privacy', privacy: 2 })).status, 200);
+
+  // TAKweb: the relay sends the policy instead of connecting, with the accepted version it connects
+  const net = require('net');
+  const takSrv = net.createServer(sock => sock.on('error', () => {}));
+  await new Promise(res => takSrv.listen(0, '127.0.0.1', res));
+  await api('tak', { method: 'POST', body: { allowedHosts: '127.0.0.1', preset: null } });
+  const eud = async version => {
+    const ws = new WebSocket(base.replace('http', 'ws') + '/ws/tak');
+    const msgs = [];
+    ws.on('message', d => msgs.push(JSON.parse(d.toString())));
+    await new Promise(res => ws.on('open', res));
+    ws.send(JSON.stringify({ type: 'connect', host: '127.0.0.1', port: takSrv.address().port, proto: 'tcp', uid: 'EUD-PRIV', callsign: 'PRIVY', privacy: version }));
+    for (let i = 0; i < 100 && !msgs.some(m => m.state === 'connected' || m.state === 'error'); i++) await sleep(30);
+    ws.close();
+    return msgs;
+  };
+  try {
+    let msgs = await eud(0);
+    assert.equal(msgs.find(m => m.type === 'privacy').policy.version, 2);
+    assert.match(msgs.find(m => m.state === 'error').message, /privacy policy/);
+    msgs = await eud(2);
+    assert.ok(msgs.some(m => m.state === 'connected'), JSON.stringify(msgs));
+    assert.ok(!msgs.some(m => m.type === 'privacy'));
+  } finally {
+    takSrv.close();
+    await api('tak', { method: 'POST', body: { allowedHosts: '', preset: null } });
+  }
+  r = await api('privacy');
+  assert.deepEqual(r.data.devices.map(d => d.via).sort(), ['TAKweb', 'camera sign-up']);
+  assert.equal(r.data.devices.find(d => d.via === 'TAKweb').callsign, 'PRIVY');
+
+  // switched off: nobody is asked any more
+  r = await api('privacy', { method: 'PUT', body: { enabled: false, title: 'Privacy – Test Unit', text: 'We process your position and chats.' } });
+  assert.equal(r.data.active, false);
+  assert.equal((await post('/api/app/register', { name: 'Cam Free' })).status, 200);
+  users = (await api('takusers/state')).data.users;
+  for (const u of users) await api('takusers/user/' + u.id, { method: 'DELETE' });
+});

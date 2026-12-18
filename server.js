@@ -43,6 +43,7 @@ const { Netmap, hexId } = require('./lib/netmap');
 const { FirmwareLibrary } = require('./lib/firmware');
 const { OtsWatch } = require('./lib/otswatch');
 const { WatchHub } = require('./lib/watch');
+const { Privacy } = require('./lib/privacy');
 
 const config = {
   port: process.env.PORT ? Number(process.env.PORT) : 5036,
@@ -66,6 +67,8 @@ const config = {
 const log = (...args) => console.log(new Date().toISOString(), ...args);
 
 const store = new Store(config.dataDir);
+// privacy policy of this server, written by its operator (Admin → Privacy policy), accepted once by every user
+const privacy = new Privacy(store, { log: (...a) => log(...a) });
 const auth = new Auth(store);
 const ffmpegOk = spawnSync(config.ffmpeg, ['-version'], { stdio: 'ignore' }).status === 0;
 const hub = new StreamHub({
@@ -258,11 +261,13 @@ async function handleRegister(req, res) {
   if (!registrationEnabled()) {
     return json(res, 403, { error: 'Streaming sign-up is currently disabled. Please contact the admin.' });
   }
+  try { privacy.check(body.privacy); } catch (e) { return json(res, e.status, { error: e.message, privacy: e.privacy }); }
   const ip = clientIp(req);
   const now = Date.now();
   const list = (registrations.get(ip) || []).filter(t => now - t < 3600 * 1000);
   if (list.length >= MAX_REG_PER_HOUR) return json(res, 429, { error: 'Too many sign-ups. Please try again later.' });
   const entry = hub.register(body.name, body.unit, body.source === 'eud');
+  if (privacy.active()) privacy.acceptDevice({ uid: `stream:${entry.user}/${entry.streamId}`, callsign: entry.label, via: 'camera sign-up', ip }, body.privacy);
   list.push(now);
   registrations.set(ip, list);
   log('Self-registration', entry.user + '/' + entry.streamId, JSON.stringify(entry.label), ip);
@@ -401,18 +406,21 @@ async function handleAccessApi(req, res, route) {
   const token = req.headers['x-access-token'] || url.searchParams.get('t') || '';
   if (route === 'config' && req.method === 'GET') {
     const r = takUsers.t.registration;
-    return json(res, 200, { open: r.open, codeword: !!r.codeword, emailConfirm: r.emailConfirm && mailReady() });
+    return json(res, 200, { open: r.open, codeword: !!r.codeword, emailConfirm: r.emailConfirm && mailReady(), privacy: privacy.policy() });
   }
   if (route === 'register' && req.method === 'POST') {
+    const body = await readJson(req);
+    // privacy policy not (or an older version) accepted: the form shows it, this does not count as a registration
+    try { privacy.check(body.privacy); } catch (e) { return json(res, e.status, { error: e.message, privacy: e.privacy }); }
     const ip = clientIp(req);
     const now = Date.now();
     const list = (accessLimits.get(ip) || []).filter(t => now - t < 3600 * 1000);
     if (list.length >= 5) return json(res, 429, { error: 'Too many registrations. Please try again later.' });
     list.push(now);
     accessLimits.set(ip, list);
-    const body = await readJson(req);
     let u;
     try { u = takUsers.register(body, { smtpReady: mailReady() }); } catch (e) { return json(res, e.status || 400, { error: e.message }); }
+    privacy.acceptUser(u, body.privacy, 'registration');
     const link = accessLink(req, u);
     let mailed;
     if (u.status === 'unconfirmed') {
@@ -435,7 +443,15 @@ async function handleAccessApi(req, res, route) {
   }
   const u = takUsers.byToken(String(token));
   if (!u) return json(res, 404, { error: 'Unknown access link.' });
-  if (route === 'me' && req.method === 'GET') return json(res, 200, { ...takUsers.publicView(u), mail: mailReady() });
+  // privacy policy: accepted once on this page (users from before it was switched on, a changed text)
+  if (route === 'me' && req.method === 'GET') {
+    return json(res, 200, { ...takUsers.publicView(u), mail: mailReady(), privacy: privacy.needs(u.privacy) ? privacy.policy() : null });
+  }
+  if (route === 'privacy' && req.method === 'POST') {
+    try { privacy.acceptUser(u, (await readJson(req)).version, 'access page'); } catch (e) { return json(res, e.status, { error: e.message, privacy: e.privacy }); }
+    return json(res, 200, { ok: true });
+  }
+  if (privacy.needs(u.privacy)) return json(res, 403, { error: 'Please accept the privacy policy on your access page first.', privacy: privacy.policy() });
   if (u.status !== 'active') return json(res, 403, { error: 'Your access is not approved yet.' });
   const o = takUsers.t.ots;
   const host = takUsers.takHost();
@@ -812,6 +828,8 @@ async function handleWatchApi(req, res, route) {
   const u = watchHub.userOf(String(req.headers['x-watch-token'] || q.get('w') || ''));
   if (!u) return json(res, 401, { error: 'This watch link is not valid (any more) – ask the admin for a new one.' });
   if (!takUsers.otsConfigured()) return json(res, 503, { error: 'OpenTAKServer is not set up on this TAKweb server.' });
+  // nothing of the watch is processed before its user accepted the privacy policy (on the access page or in TAKweb)
+  if (privacy.needs(u.privacy)) return json(res, 403, { error: 'Accept the privacy policy on your TAKweb access page first.' });
   res.setHeader('Cache-Control', 'no-store');
   if (route === 'state' && req.method === 'GET') {
     const st = await watchHub.state(u);
@@ -1057,7 +1075,7 @@ if (process.env.OTS_WATCH !== '0') otsWatch.start();
 
 // smartwatches (/eud/watch, lib/watch.js): TAKweb holds the TAK connection with the user's certificate for the watch
 const watchHub = new WatchHub({
-  tak, users: takUsers, local: () => fedLocal(), log,
+  tak, users: takUsers, local: () => fedLocal(), log, allowed: u => !privacy.needs(u.privacy),
   data: () => store.data.watch || (store.data.watch = {}), save: () => store.save(),
   // data packages for all devices (Admin → Data packages: install on enrollment / on connection) also on the watches
   serverPackages: async () => (await takUsers.ots().dataPackages())
@@ -1758,6 +1776,11 @@ async function handleAdminApi(req, res, route) {
   }
   const fwd = /^firmware\/([\w.-]+)$/.exec(route);
   if (fwd && method === 'DELETE') return json(res, 200, { removed: firmwareLib.remove(fwd[1]), versions: firmwareLib.list() });
+  // privacy policy of this server: the operator writes it, every user accepts it once (lib/privacy.js)
+  if (route === 'privacy' && method === 'GET') return json(res, 200, privacy.adminView());
+  if (route === 'privacy' && method === 'PUT') {
+    try { return json(res, 200, privacy.set(await readJson(req, 512 * 1024))); } catch (e) { return json(res, 400, { error: e.message }); }
+  }
   // clear the map on all TAKweb devices (after a mission): every device asks its user on the next connection
   if (route === 'mapclear' && method === 'GET') return json(res, 200, { request: store.data.mapClear || null, devices: takLinks.size });
   if (route === 'mapclear' && method === 'POST') {
@@ -2092,6 +2115,9 @@ async function handle(req, res) {
     if (p === '/version') return json(res, 200, { version: VERSION });
     // the Android app checks this before it uses a server (only a TAKweb server, never just any page)
     if (p === '/api/eud/app') return json(res, 200, { takweb: true, version: VERSION, name: 'TAKweb' });
+    // privacy policy of this server (written by its operator in the admin): page and data for the apps
+    if (p === '/privacy' || p === '/privacy/') return send(res, 200, privacy.page(VERSION), 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
+    if (p === '/api/privacy') return json(res, 200, { privacy: privacy.policy() }, { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
     if (p === '/ca.crt' && config.testCa) {
       return send(res, 200, fs.readFileSync(config.testCa), 'application/x-x509-ca-cert',
         { 'Content-Disposition': 'attachment; filename="helm-camera-test-ca.crt"' });
@@ -2162,7 +2188,7 @@ async function handle(req, res) {
     if (p === '/eud/tiles/sources.json') return json(res, 200, { sources: TileCache.list() });
     if (p.startsWith('/eud/tiles/')) return await serveTile(res, p.slice(11));
     if (p.startsWith('/eud/')) return serveStatic(res, 'eud', decodeURIComponent(p.slice(5)));
-    if (p === '/api/app/info' && req.method === 'GET') return json(res, 200, { registration: registrationEnabled() });
+    if (p === '/api/app/info' && req.method === 'GET') return json(res, 200, { registration: registrationEnabled(), privacy: privacy.policy() });
     if (p === '/app') return send(res, 302, '', 'text/plain', { Location: '/app/' });
     if (p.startsWith('/app/')) return serveStatic(res, 'app', decodeURIComponent(p.slice(5)));
     if (p.startsWith('/assets/')) return serveStatic(res, 'assets', decodeURIComponent(p.slice(8)));
@@ -2268,6 +2294,17 @@ function handleTakSocket(ws, req) {
         certUser = cn || '';
         assigned = takUsers.assignmentFor(cn);
       } catch (e) { /* no readable certificate */ }
+      // privacy policy of this server: TAKweb shows it and connects again with the accepted version
+      if (privacy.active()) {
+        const managed = certUser ? takUsers.list().find(x => x.username === certUser) : null;
+        try {
+          if (managed) privacy.acceptUser(managed, msg.privacy, 'TAKweb');
+          else privacy.acceptDevice({ uid: eudUid, callsign: entry.callsign, via: 'TAKweb', ip }, msg.privacy);
+        } catch (e) {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'privacy', policy: privacy.policy() }));
+          return say('error', 'Please accept the privacy policy of this TAKweb server (reload the page if no dialog appears).');
+        }
+      }
       if (assigned) {
         if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'assign', ...assigned }));
       }

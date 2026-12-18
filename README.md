@@ -423,6 +423,27 @@ switches the watchdog off.
 (file mode 600) so the access page can show the data; the access link is secret (48 characters) and
 worthless after blocking/deleting. Registrations are limited to 5 per hour and IP.
 
+## Privacy policy of your server (admin)
+
+TAKweb is open-source software that you run next to your own TAK server, so **you, the operator, are responsible for
+the privacy policy of your server** – the software brings no text that would apply to it. Write it under
+**Settings → Privacy policy** in the admin (an optional template lists what TAKweb processes; its `[PLACEHOLDERS]` have
+to be replaced before it can be switched on, and it is not legal advice).
+
+Switched on, every user accepts it once before the server processes their data:
+
+- **Registration** (`/join/`): a checkbox with a link to the policy; the request is only accepted with it.
+- **Access page** (`/access/`): users who existed before (or after a change of the text) accept it in a dialog; until
+  then the page shows no login details and QR codes.
+- **TAKweb** (browser and Android app): the relay asks before it connects to the TAK server; declined, TAKweb stays
+  offline. Managed users are recorded on their user, other devices in a list in the admin.
+- **Camera sign-up** (`/app/` and video in TAKweb).
+- **Watch**: the watch link works (and its TAK connection runs) only for a user who accepted.
+
+A changed text gets a new version and is asked again; untick "accepted again by everyone" for a minor correction. The
+policy is public at `/privacy` (e.g. for a link in your own documents or an app store). Who accepted which version and
+when is shown with each user (Users & requests).
+
 ## Data packages and map editor (admin)
 
 Admin → **Data packages**: the data packages on the TAK server, like the OTS page – upload (`.zip` as it is, `.kml`/`.kmz`

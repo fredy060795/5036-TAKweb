@@ -53,6 +53,7 @@
         <input id="codeword" name="codeword" maxlength="60" autocomplete="off">
       </div>
       <label class="check"><input type="checkbox" id="agree" required> I will only use this access for the intended purpose and keep my login details private.</label>
+      <label class="check hidden" id="privacyRow"><input type="checkbox" id="privacyOk"> <span>I have read the <a href="/privacy" target="_blank" rel="noopener" id="privacyLink">privacy policy</a> of this server and agree to it.</span></label>
       <p class="msg" id="msg"></p>
       <button class="pri" type="submit" id="send">Send request</button>
     </form>
@@ -78,12 +79,20 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
+let privacy = null; // privacy policy of this server (Admin → Privacy policy), accepted with the request
+function showPrivacy(p) {
+  privacy = p || null;
+  $('privacyRow').classList.toggle('hidden', !privacy);
+  $('privacyOk').required = !!privacy;
+  if (privacy) $('privacyLink').textContent = (privacy.title || 'privacy policy') + ' (version ' + privacy.version + ')';
+}
 (async () => {
   try {
     const cfg = await fetch('/api/access/config').then(r => r.json());
     if (!cfg.open) { $('formCard').classList.add('hidden'); $('closedCard').classList.remove('hidden'); return; }
     if (cfg.codeword) { $('codeRow').classList.remove('hidden'); $('codeword').required = true; }
     if (cfg.emailConfirm) $('intro').textContent += ' You will first receive an e-mail to confirm your address.';
+    showPrivacy(cfg.privacy);
   } catch (e) { /* offline */ }
 })();
 try {
@@ -106,9 +115,14 @@ $('form').addEventListener('submit', async e => {
   $('msg').textContent = '';
   const body = {};
   for (const id of ['name', 'unit', 'callsign', 'email', 'phone', 'codeword']) body[id] = $(id).value;
+  if (privacy) body.privacy = privacy.version;
   try {
     const res = await fetch('/api/access/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
+    if (!res.ok && data.privacy) { // the policy changed (or was switched on) while the form was open: read it again
+      showPrivacy(data.privacy);
+      $('privacyOk').checked = false;
+    }
     if (!res.ok) throw new Error(data.error || 'Request failed.');
     try { localStorage.setItem('tak.access', data.token); } catch (err) { /* private mode */ }
     $('formCard').classList.add('hidden');

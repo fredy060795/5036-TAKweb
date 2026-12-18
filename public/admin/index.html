@@ -111,6 +111,7 @@
     <div class="side-h">Settings</div>
     <a href="#ots" data-nav="ots" class="admin-only"><span class="ic">🛰</span>OpenTAKServer &amp; registration</a>
     <a href="#takweb" data-nav="takweb" class="admin-only"><span class="ic">⌖</span>TAKweb app</a>
+    <a href="#privacy" data-nav="privacy" class="admin-only"><span class="ic">§</span>Privacy policy</a>
     <a href="#system" data-nav="system"><span class="ic">⚙</span><span class="admin-only">System (admin, e-mail)</span><span class="helper-only">My password</span></a>
   </nav>
 
@@ -348,6 +349,34 @@
           <div id="eudLinks" class="mut small"></div>
         </div>
       </div>
+    </section>
+
+    <section class="card" data-view="privacy">
+      <h2>Privacy policy <span class="mut small">(of this server)</span></h2>
+      <p class="mut small">TAKweb is open-source software that you run yourself – so <b>you</b>, the operator of this server, are responsible
+        for the privacy policy, not the authors of TAKweb. Write it for your server and your organisation (who is responsible, what is
+        processed, why, how long, your contact), and have it checked where your law requires it. TAKweb brings no text that would
+        apply to your server; the template below only lists what the software processes and has to be completed by you.</p>
+      <p class="mut small">Switched on, every user accepts it once before this server processes their data: on the registration form, on
+        their access page (users from before), in TAKweb (browser and Android app) before the connection to the TAK server, on the
+        camera sign-up – and a watch link only works after its user accepted. Public page: <a href="/privacy" target="_blank" rel="noopener">/privacy</a>.</p>
+      <form id="pvForm">
+        <label class="check"><input type="checkbox" name="enabled"> Users must accept the privacy policy</label>
+        <label>Title</label>
+        <input name="title" maxlength="120" placeholder="Privacy policy – your service name" autocomplete="off">
+        <label>Text (plain text, blank lines separate paragraphs)</label>
+        <textarea name="text" rows="18" style="width:100%;box-sizing:border-box;font:14px/1.45 ui-monospace,Consolas,monospace;background:transparent;color:inherit;border:1px solid var(--line, #3a404a);padding:8px"></textarea>
+        <label class="check"><input type="checkbox" name="reask" checked> A changed text has to be accepted again by everyone (untick for a minor correction)</label>
+        <div class="row" style="margin-top:8px">
+          <button class="sm pri" type="submit">Save</button>
+          <button class="sm" type="button" id="pvTemplate">Insert template</button>
+          <a class="btn sm" href="/privacy" target="_blank" rel="noopener">Preview</a>
+        </div>
+      </form>
+      <p class="msg" id="pvMsg"></p>
+      <p class="mut small" id="pvState"></p>
+      <details><summary class="small">Acceptances of devices without a managed user (TAKweb with its own TAK login, camera sign-up)</summary>
+        <div id="pvDevices" class="mut small"></div></details>
     </section>
 
     <section class="card" data-view="system" id="systemCard"></section>
@@ -832,6 +861,7 @@
 <script src="ots.js"></script>
 <script src="federation.js"></script>
 <script src="mapclear.js"></script>
+<script src="privacy.js"></script>
 <script src="/eud/vendor/leaflet.js"></script>
 <script src="/eud/vendor/milsymbol.js"></script>
 <script src="tracks.js"></script>
