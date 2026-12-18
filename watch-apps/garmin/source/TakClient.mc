@@ -47,6 +47,9 @@ class TakClient {
     hidden var reqLat = null;
     hidden var reqLon = null;
     hidden var reqMpp = 0.0;
+    hidden var lastMv = null;    // map version of the server: changed (marker deleted, drawing new) -> fetch at once
+    hidden var mapDirty = false;
+    hidden var imgDirty = false;
 
     hidden var timer = null;
     hidden var busyState = false;
@@ -124,7 +127,7 @@ class TakClient {
         var t = now();
         if (!busyState && t - lastPoll >= (visible ? 4 : 15)) {
             poll();
-        } else if (showMap && visible && data != null && !busyMap && !busyState && !busyImg && t - lastMap >= 60) {
+        } else if (showMap && visible && data != null && !busyMap && !busyState && !busyImg && t - lastMap >= (mapDirty ? 5 : 60)) {
             pollMap();
         } else if (showMap && visible && data != null && !busyMap && !busyState && !busyImg && needImage(t)) {
             pollImage();
@@ -152,6 +155,12 @@ class TakClient {
             data = d;
             error = "";
             lastState = now();
+            var mv = d["mv"];
+            if (mv != null && lastMv != null && mv != lastMv) {
+                mapDirty = true;
+                imgDirty = true;
+            }
+            lastMv = mv;
             if (!statusKnown && d["st"] != null) {
                 status = d["st"];
                 statusKnown = true;
@@ -165,6 +174,7 @@ class TakClient {
     // map content around me, every minute (the server keeps it current)
     function pollMap() {
         busyMap = true;
+        mapDirty = false;
         lastMap = now();
         // with a map picture only the points (names, symbols) come as data, the picture has the lines and areas
         var pts = mapImg != null && mapImgErr == 0 ? "1" : "0";
@@ -193,7 +203,7 @@ class TakClient {
         if (t - lastImg < (mapImgErr != 0 ? 30 : 3)) {
             return false;
         }
-        if (mapImg == null || otherScale(mapImgMpp, wantMpp) || t - imgAt >= 120) {
+        if (mapImg == null || otherScale(mapImgMpp, wantMpp) || t - imgAt >= 120 || (imgDirty && t - imgAt >= 5)) {
             return true;
         }
         if (fix != null && mapImgLat != null) {
@@ -206,6 +216,7 @@ class TakClient {
 
     function pollImage() {
         busyImg = true;
+        imgDirty = false;
         lastImg = now();
         if (otherScale(mapImgMpp, wantMpp)) {
             mapImg = null; // other zoom: free the memory before the new picture comes
@@ -284,6 +295,25 @@ class TakClient {
         } else if (code != 200) {
             error = describe(code, body);
         }
+        WatchUi.requestUpdate();
+    }
+
+    // menu → Clear markers: the markers and drawings on this watch go (on the server's copy for this watch)
+    function clearMarkers() {
+        Communications.makeWebRequest(base + "/api/watch/clear", {}, {
+            :method => Communications.HTTP_REQUEST_METHOD_POST,
+            :headers => { "Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON, "X-Watch-Token" => token },
+            :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
+        }, method(:onCleared));
+    }
+
+    function onCleared(code as Number, body as Null or ByteArray or Dictionary or String or PersistedContent.Iterator) as Void {
+        if (code != 200) {
+            error = describe(code, body);
+        }
+        lastPoll = 0;
+        mapDirty = true;
+        imgDirty = true;
         WatchUi.requestUpdate();
     }
 

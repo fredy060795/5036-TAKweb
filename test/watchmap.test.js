@@ -31,7 +31,7 @@ test('watchmap: KML lines, areas, points with colours; images left out', () => {
 
 test('watchmap: TAK drawings, routes, circles and objects', () => {
   const line = wm.cotFeature(cot('d1', 'u-d-f', '<link point="47,11"/><link point="47.01,11.01"/><strokeColor value="-65536"/><contact callsign="Route"/>'));
-  assert.deepEqual(line, { n: 'Route', t: 'l', c: 0xFF0000, pts: [[47, 11], [47.01, 11.01]] });
+  assert.deepEqual(line, { n: 'Route', t: 'l', c: 0xFF0000, pts: [[47, 11], [47.01, 11.01]], u: 'd1' });
   assert.equal(wm.cotFeature(cot('r', 'u-d-r', '<link point="47,11"/><link point="47,11.1"/><link point="47.1,11.1"/><link point="47.1,11"/>')).t, 'a');
   const circle = wm.cotFeature(cot('c', 'u-d-c-c', '<shape><ellipse major="100" minor="100" angle="0"/></shape>'));
   assert.equal(circle.t, 'a');
@@ -181,4 +181,17 @@ test('watch: a TAK connection that failed (OTS not ready, certificate refused, n
   hub.sessions.get('alpha1').started -= 31000;
   await hub.state(u);
   assert.equal(links.length, 3);
+});
+
+test('watchmap: circles, rectangles and closed areas keep their shape for the watch (no collapse to two points)', () => {
+  const circle = wm.cotFeature(cot('c', 'u-d-c-c', '<shape><ellipse major="150" minor="150" angle="360"/></shape>', 47.001, 11));
+  const poly = wm.cotFeature(cot('f', 'u-d-f', '<link point="46.998,10.997"/><link point="46.997,10.999"/><link point="46.998,11.001"/><link point="46.998,10.997"/>'));
+  const rect = wm.cotFeature(cot('r', 'u-d-r', '<link point="47.002,10.998,0"/><link point="47.002,11.002,0"/><link point="47,11.002,0"/><link point="47,10.998,0"/>'));
+  const rb = wm.cotFeature(cot('rb', 'u-r-b-c-c', '<shape><ellipse major="300" minor="300" angle="0"/></shape>'));
+  assert.ok(rb && rb.t === 'a');
+  const out = wm.forWatch([circle, poly, rect], { lat: 47, lon: 11 }, { max: 400 }).f;
+  assert.ok(out.length === 3 && out.every(f => f.t === 'a'));
+  for (const f of out) assert.ok(f.p.length / 2 >= 4, 'at least 4 points: ' + f.p.length / 2);
+  assert.equal(out.find(f => f.p.length / 2 > 10).p.length / 2, 25); // the circle
+  assert.deepEqual(wm.simplify([[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], 1).length, 5);
 });

@@ -467,7 +467,13 @@ in the **missions its user may see** (by group, without password), in **data pac
 and in the **data packages for all devices** (Admin → Data packages: install on enrollment / on connection), plus
 drawings, routes and circles that come over the TAK connection. Every user with a watch link stays connected to the TAK
 server (like a device that is always on), and markers and drawings are kept over restarts – the watch also shows markers
-set while it was off (markers until their stale time, devices 30 minutes after their last report). Admin → Users → ⌚
+set while it was off (markers until their stale time, devices 30 minutes after their last report).
+**Deleted markers** leave every watch: a deletion (`t-x-d-d`) that any of TAKweb's TAK connections sees – a watch's own
+or the HQ connection – counts for all watches, also for one that was offline then, and is remembered 30 days, so no older
+copy (the watch's cache, a data package, a mission, a repeat after a reconnect) brings the marker back; only a newer
+event of the same uid does (set again). Items taken out of a mission leave its watches too (OTS sends no deletion for
+that). The watch fetches map and picture again as soon as something changed, and its menu has "Clear markers" (only on
+that watch, like in ATAK). Admin → Users → ⌚
 Watch link shows the watch's TAK connection, its markers, map layers (with their map images), the last map picture
 and loading errors. Mission changes arrive at once, everything else is loaded again every 15 minutes. Admin →
 OpenTAKServer → Missions: "⌚ Maps on watches" switches the three sources, the "⌚ Watch" column single missions.
@@ -485,7 +491,8 @@ Admin → **Clear map (all devices)**: choose what to remove (markers by affilia
 overlays, contacts, chat) and an optional note. Every TAKweb device asks its user right away (or when it connects next):
 **CLEAR NOW** removes it, **LATER** asks again at the next connection. Only content from before the request is removed –
 new markers stay – and cleared content does not come back when a TAK server sends it again. A new request replaces the
-old one; "Withdraw request" ends it. ATAK/iTAK/WinTAK are not affected.
+old one; "Withdraw request" ends it. The smartwatches (Garmin, /eud/watch) clear at once – they cannot ask their user.
+ATAK/iTAK/WinTAK are not affected.
 
 ## VoIP push-to-talk (radio net)
 

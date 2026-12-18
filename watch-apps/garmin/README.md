@@ -15,7 +15,8 @@ Native Garmin watch app on the TAKweb watch API – the same as `/eud/watch` in 
   "out of memory" the watch asks for a smaller picture. Menu → Map switches it off.
 - **List**: nearest first, name, distance, direction; header with callsign and status.
 - **Menu**: status (OK / Moving / Halt / Contact / Help, from the server), send own position on/off, interval
-  10/30/60 s, map on/off, heading up.
+  10/30/60 s, map on/off, heading up, clear markers (markers and drawings on this watch, with a question first).
+- **Deleted markers** go from the watch within seconds (also when they were deleted while the watch was off).
 - **Own GPS position** to the server every interval (with the status) – arrives in TAK as the user (`WATCH-<username>`).
 
 | Button / touch | Radar | List |
