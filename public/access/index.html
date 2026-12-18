@@ -16,6 +16,14 @@
 <main class="wrap">
   <p class="msg" id="msg"></p>
 
+  <section class="card hidden" id="privacyCard">
+    <h2>Privacy policy</h2>
+    <p class="mut">The operator of this server asks every user to accept its privacy policy. Without it, this server does not
+      process your data: no login details here, no TAKweb connection and no watch.</p>
+    <p class="row"><button class="pri" type="button" id="privacyAgain">Read the privacy policy</button>
+      <a class="btn" href="/privacy" target="_blank" rel="noopener">Open in a new tab</a></p>
+  </section>
+
   <section class="card hidden" id="waitCard">
     <h2 id="waitTitle"></h2>
     <p id="waitText"></p>
@@ -159,6 +167,7 @@
     </section>
   </div>
 </main>
+<script src="/assets/privacy.js?v=__TAKWEB_VERSION__"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -182,6 +191,13 @@ const STATUS = {
   blocked: ['Access blocked', () => 'Your access has been blocked. Please contact your administrator.'],
   rejected: ['Request declined', () => 'Your request was declined. Please contact your administrator.'],
 };
+
+async function acceptPrivacy(policy) {
+  if (!await window.takPrivacy.ask(policy)) return;
+  const r = await fetch('/api/access/privacy', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Token': token }, body: JSON.stringify({ version: policy.version }) });
+  if (!r.ok && r.status !== 409) { $('msg').textContent = (await r.json().catch(() => ({}))).error || 'Could not save.'; return; }
+  return load(); // 409: changed in between – the new text is shown
+}
 
 function timeline(me) {
   const st = me.status;
@@ -214,6 +230,15 @@ async function load() {
   const res = await fetch('/api/access/me', { headers: { 'X-Access-Token': token } });
   const me = await res.json().catch(() => ({}));
   if (!res.ok) { $('msg').textContent = me.error || 'Unknown access link.'; return; }
+  // privacy policy of this server: accepted once (first visit, or the operator changed it)
+  if (me.privacy) {
+    $('privacyCard').classList.remove('hidden');
+    $('waitCard').classList.add('hidden');
+    $('activeView').classList.add('hidden');
+    $('privacyAgain').onclick = () => acceptPrivacy(me.privacy);
+    return acceptPrivacy(me.privacy);
+  }
+  $('privacyCard').classList.add('hidden');
   $('badge').textContent = me.status;
   $('badge').className = 'badge ' + me.status;
   if (me.status !== 'active') {

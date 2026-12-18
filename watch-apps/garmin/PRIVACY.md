@@ -43,6 +43,9 @@ see your user (by group), as with any TAK device. The TAKweb server keeps the ma
 TAK server keeps position reports is decided by its operator. For access to or deletion of your data, contact the
 organisation that gave you the watch link.
 
+The operator of the TAKweb server can publish its own privacy policy on the server (shown at `https://<your server>/privacy`).
+When it does, the watch link only works after you accepted that policy once – on your TAKweb access page or in TAKweb.
+
 ## Contact
 
 Questions about the app: https://github.com/fredy060795/5036-TAKweb/issues

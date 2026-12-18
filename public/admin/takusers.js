@@ -159,7 +159,9 @@
       el('div', { text: `E-mail: ${u.email}${u.phone ? ' · Phone ' + u.phone : ''}` }),
       el('div', { text: `Requested: ${fmt(u.created)}${u.requestedCallsign ? ' · requested callsign: ' + u.requestedCallsign : ''}` }),
       u.username ? el('div', { text: `OTS user: ${u.username} · approved ${fmt(u.approvedAt)}` }) : null,
-      u.devices && u.devices.length ? el('div', { text: 'Devices: ' + u.devices.map(d => `${d.callsign || d.uid} (${d.platform || d.device || 'TAK'})`).join(', ') }) : null);
+      u.devices && u.devices.length ? el('div', { text: 'Devices: ' + u.devices.map(d => `${d.callsign || d.uid} (${d.platform || d.device || 'TAK'})`).join(', ') }) : null,
+      // privacy policy of this server (Settings → Privacy policy): which version the user accepted, when and where
+      el('div', { text: u.privacy ? `Privacy policy: version ${u.privacy.version} accepted ${fmt(u.privacy.at)} (${u.privacy.via || ''})` : 'Privacy policy: not accepted (asked when switched on)' }));
     f.append(info,
       field('Callsign (overrides the user\'s name in ATAK and for everyone else)', callsign),
       el('div', { class: 'row' }, el('div', { class: 'grow' }, field('Team (color)', team)), el('div', { class: 'grow' }, field('Role', role))),

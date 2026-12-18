@@ -1192,6 +1192,27 @@ function flushOutbox(srv) {
   store.set('eud.outbox2', outbox);
 }
 
+// privacy policy of a TAKweb server (written by its operator, lib/privacy.js): accepted once per server and version.
+// The server sends it when TAKweb connects without the accepted version; the dialog comes from that server.
+const privacyKey = origin => 'eud.privacy.' + origin;
+const privacyVersion = origin => Number(store.get(privacyKey(origin), 0)) || 0;
+const privacyScripts = {};
+async function askPrivacy(origin, policy) {
+  if (!window.takPrivacy) {
+    privacyScripts[origin] = privacyScripts[origin] || new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = origin + '/assets/privacy.js';
+      s.onload = resolve;
+      s.onerror = () => { delete privacyScripts[origin]; reject(new Error('privacy dialog not loaded')); };
+      document.head.append(s);
+    });
+    await privacyScripts[origin];
+  }
+  const ok = await window.takPrivacy.ask(policy, { decline: 'Decline (stay offline)' });
+  if (ok) store.set(privacyKey(origin), policy.version);
+  return ok ? policy.version : 0;
+}
+
 function openConn(srv) {
   const c = connOf(srv);
   clearTimeout(c.timer);
@@ -1209,7 +1230,7 @@ function openConn(srv) {
     sock.send(JSON.stringify({
       type: 'connect', host: srv.host, port: srv.port, proto: srv.proto, uid: profile.uid, callsign: profile.callsign,
       certPem: srv.proto === 'ssl' ? srv.certPem : '', keyPem: srv.proto === 'ssl' ? srv.keyPem : '',
-      caPems: srv.caPems, fingerprint: srv.fingerprint,
+      caPems: srv.caPems, fingerprint: srv.fingerprint, privacy: privacyVersion(rel.origin),
     }));
     flushOutbox(srv); // the relay buffers until the TAK server is connected
     sendSelfTo(srv);
@@ -1223,6 +1244,14 @@ function openConn(srv) {
     }
     if (msg.type === 'assign') return applyAssignment(msg);
     if (msg.type === 'mapclear') return askMapClear(msg.request);
+    if (msg.type === 'privacy' && msg.policy) {
+      askPrivacy(rel.origin, msg.policy).then(v => {
+        if (v) return reconnect(srv);
+        disconnectServer(srv);
+        toast('Privacy policy declined – not connected to ' + (srv.name || srv.host));
+      }).catch(e => toast(e.message));
+      return;
+    }
     if (msg.type === 'drone') { const w = droneWait.get(srv.id); if (w) { droneWait.delete(srv.id); w(msg); } return; }
     if (msg.type !== 'status') return;
     const was = c.state;
@@ -3322,7 +3351,7 @@ function videoItems() {
     .filter(v => v.url && !v.stale).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-window.eud = { relayUrl: p => relayUrl(p), sendChat, updatePermBar, videoItems, browserVideoUrl, $, store, profile, toast, setMsg, openPopup, closePopup, rnd, esc, map, handleCot, removeItem, askTrust, postJson, getServers: () => servers, saveServers, applyProfilePrefs, addTakMaps, forwardCot: xml => sendCot(xml, false), fmtDist, distance, bearing, askCompass, askDrone, destPoint, serverOnline,
+window.eud = { relayUrl: p => relayUrl(p), privacyVersion, askPrivacy, sendChat, updatePermBar, videoItems, browserVideoUrl, $, store, profile, toast, setMsg, openPopup, closePopup, rnd, esc, map, handleCot, removeItem, askTrust, postJson, getServers: () => servers, saveServers, applyProfilePrefs, addTakMaps, forwardCot: xml => sendCot(xml, false), fmtDist, distance, bearing, askCompass, askDrone, destPoint, serverOnline,
   sendCot, cotTime, saveProfile, closeSheets, setTool, setPitch, items, stopMeasure: () => { if (measuring) toggleMeasure(); }, getMe: () => me, battery: () => battery };
 
 loadPicture();

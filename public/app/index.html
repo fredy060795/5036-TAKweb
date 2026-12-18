@@ -126,6 +126,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
     </section>
   </div>
 </main>
+<script src="/assets/privacy.js?v=__TAKWEB_VERSION__"></script>
 <script>
 // the camera's Bluetooth protocol: PROTOCOL.md in the ESP32-Flash repository
 const SVC = '7b3c0001-6b1a-4d6e-9c55-3a2f1e0c8a01';
@@ -775,16 +776,27 @@ function startApp() {
   connectServer();
 }
 
+// privacy policy of this server (Admin → Privacy policy): accepted in a dialog before the sign-up
+async function signUp(version) {
+  const res = await fetch('/api/app/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: $('regName').value, unit: $('regUnit').value, privacy: version || 0 }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && data.privacy && !version) {
+    if (!await window.takPrivacy.ask(data.privacy)) throw new Error('Without accepting the privacy policy of this server you cannot sign up.');
+    return signUp(data.privacy.version);
+  }
+  if (!res.ok && data.privacy) return signUp(0); // changed in between: asked again
+  return { res, data };
+}
+
 $('regForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('regBtn').disabled = true;
   try {
-    const res = await fetch('/api/app/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: $('regName').value, unit: $('regUnit').value }),
-    });
-    const data = await res.json();
+    const { res, data } = await signUp(0);
     if (!res.ok) throw new Error(data.error || 'Sign-up failed');
     link = { u: data.u, s: data.s, k: data.k, label: data.label };
     try { localStorage.setItem(STORE_KEY, JSON.stringify(link)); } catch (err) { /* private mode */ }
