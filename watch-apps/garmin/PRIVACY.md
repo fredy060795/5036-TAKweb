@@ -24,8 +24,10 @@ TAKweb server. Garmin's own privacy policy applies to that transport.
 | Status (OK, Moving, Halt, Contact, Help) | with the position, when you choose one | shown to your TAK network |
 | Current position, zoom level and screen size | when the map picture is loaded | the server draws the map around you |
 
-You can switch position reporting off at any time (menu → Send position). The app then sends no position; it still loads
-contacts and, where the server knows your position from your phone, the map.
+You can switch position reporting off at any time (menu → Send position). The app then sends no position reports to
+your TAK network. While the map is on (menu → Map), the request for the map picture still contains the watch's current
+position so that the server can draw the map around you; the server uses it only for that picture and neither forwards
+nor stores it. With the map off as well, the app sends no position at all.
 
 ## What the app does not do
 
