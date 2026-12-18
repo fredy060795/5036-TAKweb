@@ -2,9 +2,11 @@
 
 > **TAKweb** is an independent open-source project and is not affiliated with the TAK Product Center.
 
-**TAKweb** = TAK in the browser (web app), TAK access with registration and approval (OpenTAKServer) and
-camera streams that end up in the TAK server automatically. Plus a server and phone app for the Bluetooth helmet camera (ESP32-CAM, firmware from
-[ESP32-Flash](https://github.com/fredy060795/ESP32-Flash)).
+**TAKweb** = TAK in the browser and as Android app, TAK access with registration and approval (OpenTAKServer or
+[TAKweb Server](https://github.com/fredy060795/5040-TAKweb_Server)), camera streams that end up in the TAK server
+automatically, **TAKweb Watch** for smartwatches (Garmin Connect IQ app, Wear OS, Apple Watch), an HQ operations room,
+Meshtastic (LoRa) without internet and TAKweb on a Meshtastic radio. Plus a server and phone app for the Bluetooth helmet
+camera (ESP32-CAM, firmware from [ESP32-Flash](https://github.com/fredy060795/ESP32-Flash-8765)).
 
 ```
 Helmet camera ──Bluetooth──▶ phone (browser, stays online) ──HTTPS──▶ your server ──▶ ATAK / WinTAK / admin
@@ -17,6 +19,23 @@ Helmet camera ──Bluetooth──▶ phone (browser, stays online) ──HTTPS
 - **Admin window** (own domain possible): login, password reset by e-mail (SMTP), all streams with status, link
   and QR code. "View" opens freely movable video windows (move, resize, maximize, minimize,
   close). "Block all streams", stop/enable single streams, **kick** a phone or **delete** a stream.
+
+**What else is in it** (details in the sections below):
+
+| | |
+|---|---|
+| [TAKweb app](#takweb-app-map--situational-picture-on-the-phone) | full TAK client in the browser and as [Android app](#android-app-apk): map, MIL-STD-2525 symbols, chat, markers, drawings, data packages, Data Sync, video, offline maps |
+| [TAK access](#tak-access-opentakserver) | registration, approval, teams and visibility, QR codes and setup packages for ATAK/iTAK/TAKweb |
+| [TAKweb Watch](#smartwatch-takweb-watch-eudwatch) | Garmin Connect IQ app ([`watch-apps/garmin`](watch-apps/garmin/README.md)) and `/eud/watch` for Wear OS / Apple Watch: radar, contact list, map picture, own GPS into TAK |
+| [Meshtastic](#takweb-on-a-meshtastic-radio-no-server-no-internet) | radios over Bluetooth/WLAN, TAKweb on the radio itself, one-step radio setup, network view of gateways and hops |
+| [HQ](#hq-operations-room) · [Mission tracks](#mission-tracks-record--replay) · [Voice](#voip-push-to-talk-radio-net) | operations room, record and replay, push-to-talk and voice messages |
+| [Federation](#federation-tak-servers-exchange-data) · [Managing the TAK server](#managing-the-tak-server-in-the-takweb-admin) | link TAK servers, manage OTS users, groups, missions, data packages, map editor |
+| [Privacy policy](#privacy-policy-of-your-server-admin) | your own policy for your server, accepted once by every user |
+
+**Related projects:** [TAKweb Server](https://github.com/fredy060795/5040-TAKweb_Server) (TAK server in one file with
+MediaMTX video and a Meshtastic MQTT broker – TAKweb works with it like with OpenTAKServer) ·
+[MeshtasticDesktop](https://github.com/fredy060795/MeshtasticDesktop) (desktop flasher, TAKweb firmware for radios) ·
+[ESP32-Flash](https://github.com/fredy060795/ESP32-Flash-8765) (helmet camera firmware).
 
 ## Links per stream
 
@@ -338,10 +357,12 @@ Users request real TAK access here; after approval the app creates the account o
 **OpenTAKServer (OTS)** and the user gets login details, QR codes and an illustrated guide.
 
 > **No OpenTAKServer yet?** [TAKweb Server](https://github.com/fredy060795/5040-TAKweb_Server) is a TAK server in a single
-> file for Windows and Raspberry Pi (installs in one step, links several servers via federation) and speaks the same
-> OTS web API. Enter `https://<server>:8443` as OTS address with its admin login and allow the self-signed certificate.
-> Users, groups, roles, ATAK QR codes, truststore, device profiles and missions work; video feeds (MediaMTX) and
-> Meshtastic are not part of it.
+> file for Windows, Raspberry Pi, Linux and macOS (installs in one step, links several servers via federation and with
+> OpenTAKServer via a bridge) and speaks the same OTS web API. Enter `https://<server>:8443` as OTS address with its admin
+> login and allow the self-signed certificate. Everything of this section works with it: users, groups, roles, ATAK QR
+> codes, truststore, device profiles, missions (Data Sync), **video feeds** (MediaMTX built in – cameras, drones and
+> TAKweb video appear in ATAK/iTAK/WinTAK), **Meshtastic** (MQTT broker for gateway radios with uplink and downlink, the
+> channel set from the TAKweb admin, the Network view with gateways and hops) and the smartwatches (TAKweb Watch).
 
 **Workflow**
 
@@ -662,15 +683,15 @@ versions), update only, the files to download (.uf2 for nRF52/RP2040).
   not say which radio uplinked – the nearest HQ gateway is assumed). The coverage layer collects over time where
   internet worked, where only the mesh reached the server and where connections broke off (≈ 500 m squares) – where it
   is orange or red, a gateway is needed. Gateways with their traffic (15 min) and the radios set up in the admin (role,
-  WLAN) are listed below the map. Needs the HQ connection to the TAK server. With **WebTAK Server**
-  (fredy060795/5040-WebTAK_Server) the server names the radio that uplinked each packet and the hops – the MQTT lines
+  WLAN) are listed below the map. Needs the HQ connection to the TAK server. With **TAKweb Server**
+  (fredy060795/5040-TAKweb_Server) the server names the radio that uplinked each packet and the hops – the MQTT lines
   are then exact, not assumed.
 - **Radio quality and alarms (admin → Network):** the layer *Radio quality* shows per square how the radios there reached
-  a gateway – directly (with the best signal) or over 1, 2+ hops (there a relay radio helps). With WebTAK Server the
+  a gateway – directly (with the best signal) or over 1, 2+ hops (there a relay radio helps). With TAKweb Server the
   network view also lists every radio heard over MQTT – gateways on a roof without GPS too – with signal and battery.
   Alarms on the HQ page and in the situation log: a gateway silent for 15 min, a radio set up here not heard for
   30 min, a battery at 15 % or less (each once, and once more when it is over).
-- **Without OpenTAKServer:** TAKweb works the same with **WebTAK Server** as TAK server – it speaks the OTS web API
+- **Without OpenTAKServer:** TAKweb works the same with **TAKweb Server** as TAK server – it speaks the OTS web API
   (users, groups, QR enrollment, missions, video, Meshtastic channels) and has the MQTT broker for the radios built in.
   Under "Settings → OpenTAKServer & registration" enter `https://<server>:8443` with its admin login.
 

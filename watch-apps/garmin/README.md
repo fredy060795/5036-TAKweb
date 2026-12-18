@@ -1,6 +1,10 @@
 # TAKweb Watch for Garmin (Connect IQ)
 
-Native Garmin watch app on the TAKweb watch API – the same as `/eud/watch` in the browser:
+Native Garmin watch app on the TAKweb watch API – the same as `/eud/watch` in the browser (Connect IQ store: **TAKweb Watch**).
+It needs a [TAKweb](https://github.com/fredy060795/5036-TAKweb) server that is connected to a TAK server –
+OpenTAKServer or [TAKweb Server](https://github.com/fredy060795/5040-TAKweb_Server); the watch itself only talks to TAKweb.
+
+What it does:
 
 - **Radar**: me in the middle, contacts with the MIL-STD-2525 / APP-6 frames and colours – friend blue rectangle,
   hostile red diamond, neutral green square, unknown yellow quatrefoil; rings at half and full range, north mark;
