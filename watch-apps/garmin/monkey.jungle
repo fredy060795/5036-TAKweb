@@ -11,8 +11,9 @@ legacysagarey.resourcePath = $(legacysagarey.resourcePath);resources-launcher-30
 vivoactive4s.resourcePath = $(vivoactive4s.resourcePath);resources-launcher-30-30
 # launcher icon 33x33
 vivoactive3.resourcePath = $(vivoactive3.resourcePath);resources-launcher-33-33
-vivoactive3m.resourcePath = $(vivoactive3m.resourcePath);resources-launcher-33-33
-vivoactive3mlte.resourcePath = $(vivoactive3mlte.resourcePath);resources-launcher-33-33
+# launcher icon 40x33 (not square; the Connect IQ device file says so, other lists have 33x33)
+vivoactive3m.resourcePath = $(vivoactive3m.resourcePath);resources-launcher-40-33
+vivoactive3mlte.resourcePath = $(vivoactive3mlte.resourcePath);resources-launcher-40-33
 # launcher icon 35x35
 fr55.resourcePath = $(fr55.resourcePath);resources-launcher-35-35
 legacyherofirstavenger.resourcePath = $(legacyherofirstavenger.resourcePath);resources-launcher-35-35

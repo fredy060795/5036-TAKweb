@@ -87,3 +87,7 @@ yet: download it in the SDK Manager, or remove its line.
 | HTTPS certificate for the TAKweb server (Let's Encrypt) | free |
 | Paid apps (Connect IQ Pro) | not needed |
 | Test watch | any watch from the list; the simulator covers most of it |
+
+## Privacy
+
+What the app sends and to whom: [PRIVACY.md](PRIVACY.md) (also the privacy policy link for the Connect IQ store).
