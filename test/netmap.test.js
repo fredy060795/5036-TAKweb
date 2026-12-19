@@ -86,7 +86,7 @@ test('netmap: coverage cells – internet, mesh only, broken off; once a minute 
   assert.equal(net.picture().cells.length, 0);
 });
 
-test('netmap: WebTAK Server names the MQTT gateway – exact line with hops, the radio counts as gateway', () => {
+test('netmap: TAKweb Server names the MQTT gateway – exact line with hops, the radio counts as gateway', () => {
   const { net, feed } = make();
   const mq = (uid, lat, lon, id, gw, hops) => ots(uid, lat, lon, id).replace('</detail>', `<__mqtt gateway="!${gw}" channel="TAK" hops="${hops}" snr="5.0" rssi="-90"/></detail>`);
   feed(mq('0000c0de', 47.2, 11.2, '0000c0de', '0000c0de', 0)); // the gateway radio itself
@@ -103,7 +103,7 @@ test('netmap: WebTAK Server names the MQTT gateway – exact line with hops, the
   assert.equal(p.edges.find(x => x.from === '0000f00d').assumed, true, 'without a named gateway: nearest, assumed');
 });
 
-test('netmap: radio quality per cell, radios from WebTAK Server without GPS, alarms once while they last', () => {
+test('netmap: radio quality per cell, radios from TAKweb Server without GPS, alarms once while they last', () => {
   const radios = { '0000c0de': { role: 'gateway', name: 'Roof' }, '0000aaaa': { role: 'field', name: 'Tracker' } };
   const { net, feed } = make(radios);
   const mq = (uid, lat, lon, id, gw, hops, snr) => ots(uid, lat, lon, id).replace('</detail>', `<__mqtt gateway="!${gw}" channel="TAK" hops="${hops}" snr="${snr}" rssi="-90"/></detail>`);
@@ -113,7 +113,7 @@ test('netmap: radio quality per cell, radios from WebTAK Server without GPS, ala
   const q = Object.fromEntries(p.quality.map(c => [cellKey(c[0] + 1e-6, c[1] + 1e-6), c]));
   assert.deepEqual(q[cellKey(47.2001, 11.2001)].slice(2, 5), [0, 7.5, 1]);
   assert.deepEqual(q[cellKey(47.3001, 11.3001)].slice(2, 4), [2, null], 'relayed: no SNR');
-  // WebTAK Server: the roof gateway has no GPS, the tracker was heard 40 min ago with 10 % battery
+  // TAKweb Server: the roof gateway has no GPS, the tracker was heard 40 min ago with 10 % battery
   const t0 = Date.now();
   net.status = {
     gateways: [{ gateway: '!0000c0de', channel: 'TAK', packets: 50, last: new Date(t0).toISOString() }],

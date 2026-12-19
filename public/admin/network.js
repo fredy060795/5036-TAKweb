@@ -128,7 +128,7 @@
     $('nwAlarms').innerHTML = alarms.length ? alarms.map(a => `<li class="${a.alert ? '' : 'ok'}"><time>${h(new Date(a.t).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }))}</time>${h(a.text)}</li>`).join('')
       : '<li class="ok">No alarms.</li>';
     const gws = d.nodes.filter(n => n.kind === 'gateway' || (n.gatewayType && !n.online));
-    // gateways WebTAK Server knows that are not on the map (no GPS / no position yet)
+    // gateways TAKweb Server knows that are not on the map (no GPS / no position yet)
     const extra = d.mesh ? d.mesh.gateways.filter(g => !g.onMap && !gws.some(n => n.meshNode === g.id)) : [];
     $('nwGws').innerHTML = gws.map(n => `<tr><td data-label="Gateway"><b>${h(n.callsign)}</b>${n.registered && n.registered.name ? ` <span class="mut small">${h(n.registered.name)}${n.registered.ssid ? ' · ' + h(n.registered.ssid) : ''}</span>` : ''}${n.online ? '' : ' <span class="mut small">(offline)</span>'}</td>`
       + `<td data-label="Type">${n.gatewayType === 'radio' ? 'HQ radio (MQTT)' : `phone + radio (${h(RADIO_TEXT[n.radio] || n.radio || '?')})`}</td>`

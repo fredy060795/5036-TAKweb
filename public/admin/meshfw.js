@@ -310,7 +310,7 @@ $('suDev').addEventListener('change', () => {
   if (pendingFlash) { pendingFlash = null; showStep(null); suSay(''); }
 });
 
-let setupChans = []; // mesh channels of the TAK server (OTS / WebTAK server)
+let setupChans = []; // mesh channels of the TAK server (OTS / TAKweb server)
 async function loadSetupChannels() {
   const sel = $('suChan'), keep = sel.value;
   let chans = [];

@@ -1090,7 +1090,7 @@ const hq = new Hq({ data: () => store.data.hq || (store.data.hq = {}), save: () 
 setInterval(() => hq.sweep(), 60000).unref();
 // admin → Network: gateways, internet / mesh-only devices, coverage over time (lib/netmap.js)
 const netmap = new Netmap({ data: () => store.data.netmap || (store.data.netmap = {}), save: () => store.save(), hq, radios: () => store.data.meshRadios || {} });
-// WebTAK Server reports every radio heard over MQTT (also without GPS) and the link quality; OpenTAKServer has none
+// TAKweb Server reports every radio heard over MQTT (also without GPS) and the link quality; OpenTAKServer has none
 let meshStatusAt = 0;
 async function refreshMeshStatus(maxAge = 0) {
   if (Date.now() - meshStatusAt < maxAge) return;
